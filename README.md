@@ -1,37 +1,79 @@
-# atfw
-Another Tiny Firewall — firewall para Windows 10/11 (x64) baseado na Windows Filtering Platform (WFP).
+# atfw — Another Tiny Firewall
 
-Especificação: [docs/SPEC.md](docs/SPEC.md).
+A small, default-deny firewall for Windows 10/11 (x64), built on the
+**Windows Filtering Platform (WFP)**.
 
-## Estrutura
+> **Status:** early development (milestone M0 — project skeleton). It does not filter traffic yet.
 
-| Projeto | Linguagem | Descrição |
+## What it does
+
+- **Blocks everything by default**, inbound and outbound, IPv4 and IPv6, and only lets through what is explicitly
+  allowed (an *allowlist*).
+- Tells **outbound** connections (local → internet) apart from **inbound** ones (internet → local). Replies to
+  connections started locally are not affected, since WFP tracks the flow.
+- Identifies the **program** or **Windows service** behind each connection. Rules combine
+  *program + protocol + port*, and optionally a remote address.
+- **Logs blocked connections**, so that a rule can be created straight from a block ("Allow" button).
+- Ships with a small set of **default rules** (loopback, DHCP, essential ICMPv6, DNS, HTTP/HTTPS for detected
+  browsers, SSH, passive FTP) and a **catalog** of optional rules (NTP, e-mail, ping, Remote Desktop, SSH server,
+  SMB) that are off until the user turns them on.
+- Runs alongside the built-in Windows Firewall.
+
+## Architecture
+
+```
+┌──────────────┐  named pipe  ┌──────────────────┐     WFP API      ┌─────────┐
+│  FwUI (C#)   │ ───────────▶ │ FwService (C++)  │ ───────────────▶ │  BFE /  │
+│  user        │ ◀─────────── │ runs as SYSTEM   │ ◀── net events ─ │  WFP    │
+└──────────────┘              │                  │                  └─────────┘
+┌──────────────┐  named pipe  │  SQLite (rules   │
+│  FwCli (C++) │ ───────────▶ │  + log)          │
+└──────────────┘              └──────────────────┘
+```
+
+| Project | Language | Role |
 |---|---|---|
-| `FwCommon`  | C++20 | lib estática: GUIDs, RAII da WFP, modelo de regras, SQLite, protocolo do pipe |
-| `FwService` | C++20 | serviço Windows, único dono dos filtros WFP |
-| `FwCli`     | C++20 | linha de comando (`fw.exe`) |
-| `FwUI`      | C# / WPF (.NET 10) | interface gráfica |
+| `FwCommon`  | C++20 | static library: GUIDs, WFP RAII wrappers, rule model, SQLite access, pipe protocol |
+| `FwService` | C++20 | Windows service; the only component that creates or removes WFP filters |
+| `FwCli`     | C++20 | command line tool (`fw.exe`): administration, testing and emergency recovery |
+| `FwUI`      | C# / WPF (.NET 10) | graphical interface: rules, live block log, rule wizard, status |
 
-## Pré-requisitos
+**Phase 1** (current) runs entirely in user mode: static WFP filters plus a log of what was blocked.
+**Phase 2** (future) adds a WFP callout driver that holds unknown connections and asks the user in real time.
 
-- Visual Studio 2026 com a carga "Desenvolvimento para desktop com C++" (toolset v145) e ".NET desktop"
+The full specification (in Portuguese) is in [docs/SPEC.md](docs/SPEC.md).
+
+## Requirements
+
+- Visual Studio 2026 with the "Desktop development with C++" (v145 toolset) and ".NET desktop development" workloads
 - Windows SDK 10.0
 - .NET SDK 10
-- **Um clone git do vcpkg** (o vcpkg embutido no VS não serve, porque o `vcpkg.json` usa `builtin-baseline`).
-  Defina `VCPKG_ROOT` apontando para ele, ou deixe-o em `C:\vcpkg`.
+- **A git clone of vcpkg.** The copy bundled with Visual Studio will not work, because `vcpkg.json` uses
+  `builtin-baseline`. Point `VCPKG_ROOT` at the clone, or put it in `C:\vcpkg`.
 
-As dependências C++ (`sqlite3`, `nlohmann-json`, triplet `x64-windows-static-md`) são instaladas automaticamente
-pelo MSBuild em `vcpkg_installed\` no primeiro build.
+The C++ dependencies (`sqlite3`, `nlohmann-json`, triplet `x64-windows-static-md`) are installed automatically
+by MSBuild into `vcpkg_installed\` on the first build.
 
-## Compilar
+## Building
 
-Abra `Firewall.slnx` no Visual Studio, ou pela linha de comando:
+Open `Firewall.slnx` in Visual Studio, or from a Developer Command Prompt:
 
 ```
 msbuild Firewall.slnx -restore -p:Configuration=Debug -p:Platform=x64
 ```
 
-Saída dos projetos C++: `bin\x64\<Configuração>\` (`fw.exe`, `FwService.exe`).
+The C++ binaries (`fw.exe`, `FwService.exe`) end up in `bin\x64\<Configuration>\`.
 
-> ⚠️ A partir da etapa M1 o programa cria filtros que bloqueiam a rede. **Teste sempre em máquina virtual**
-> com checkpoint (SPEC seção 12).
+## ⚠️ Safety
+
+From milestone M1 on, this program creates filters that **block network traffic**. A wrong rule can cut the
+machine off the network.
+
+- **Always test in a virtual machine** (e.g. Hyper-V) and take a checkpoint before each test.
+- WFP requires administrator rights.
+- Until milestone M7 only *dynamic* WFP sessions are used: every filter disappears when the process exits or crashes.
+- `fw panic` (planned) removes every filter created by the firewall, even if the service is stopped or broken.
+
+## License
+
+See [LICENSE](LICENSE).
