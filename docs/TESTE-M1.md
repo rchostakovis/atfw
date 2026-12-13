@@ -61,3 +61,14 @@ Em último caso, volte o checkpoint da VM.
 - Saída completa do `test-run` (lista de filtros).
 - Qualquer verificação que deu diferente do esperado — principalmente DHCP/DHCPv6 e ICMPv6
   (pontos em aberto da SPEC, seção 14).
+
+## Resultado — 2026-12-13
+
+**M1 aceita.** VM Windows x64, `fw.exe test-run --timeout 300`:
+
+- 24 filtros criados numa transação (IDs 68063–68086).
+- `nslookup`, `curl` HTTP e HTTPS: funcionaram.
+- `Test-NetConnection portquiz.net -Port 8080`: `False` com o firewall ativo e `True` depois de encerrar
+  (controle: o bloqueio era do atfw, não da rede).
+- Ping (ICMPv4 echo) bloqueado, como esperado.
+- Após encerrar, `netsh wfp show filters` não mostrou nenhum filtro "atfw".
