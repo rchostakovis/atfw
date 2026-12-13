@@ -62,3 +62,12 @@ Responda `s`.
 - Qualquer resultado diferente do esperado. Em especial o **DHCP** e o **DNS**: eles validam a identificação
   de serviço por SID (`ALE_USER_ID`), ponto em aberto da SPEC (seção 5.4).
 - Se o `test-run` falhar ao criar os filtros, a mensagem de erro completa.
+
+## Resultado — 2026-12-13
+
+**M2 aceita.** VM Windows x64, `fw.exe test-run --timeout 300` com o banco padrão:
+
+- Edge carregou `https://example.com`; `curl.exe` (HTTPS) falhou → HTTPS só para os navegadores listados.
+- `Resolve-DnsName` resolveu (regra por serviço `Dnscache`); `nslookup` falhou, como esperado.
+- `ipconfig /renew` obteve IP (regra por serviço `Dhcp`).
+- Identificação de serviço por `svchost.exe` + `ALE_USER_ID` (SID do serviço) validada para `Dnscache` e `Dhcp`.
