@@ -1,0 +1,322 @@
+# Especificação — Firewall para Windows (WFP)
+
+> Documento de referência do projeto. Descreve as decisões tomadas até agora: arquitetura, política, modelo de regras, tabela padrão e fases.
+> Destinado a orientar a implementação (inclusive por agentes como o Claude Code). Onde algo ainda não foi decidido, está marcado como **[EM ABERTO]**.
+
+---
+
+## 1. Objetivo
+
+Construir um firewall para Windows 10/11 (x64) baseado na **Windows Filtering Platform (WFP)** que:
+
+- **Nega tudo por padrão** e permite apenas o que estiver configurado (*allowlist*);
+- Distingue a **direção** da conexão: **saída** (local → internet) e **entrada** (internet → local);
+- Identifica o **programa** (ou serviço do Windows) responsável por cada conexão;
+- Registra os bloqueios para que o usuário possa criar regras a partir deles.
+
+---
+
+## 2. Política de segurança
+
+| Direção | Comportamento padrão |
+|---|---|
+| **Entrada** (internet → local) | **Tudo bloqueado.** Só passa o que o usuário liberar explicitamente. Respostas a conexões iniciadas localmente não são afetadas (a WFP rastreia o fluxo). |
+| **Saída** (local → internet) | **Tudo bloqueado**, exceto as regras padrão ativas (seção 6). |
+
+Princípios:
+
+1. **Default deny** nas duas direções, IPv4 e IPv6.
+2. Regras de permissão combinam **programa + protocolo + porta** (e, opcionalmente, endereço remoto). Uma regra sem programa ("qualquer programa") é permitida, mas desencorajada.
+3. Regras "de sistema" (loopback, DHCP, ICMPv6 essencial) vêm ativas e protegidas: o usuário pode desligá-las, mas com aviso explícito de que a rede pode parar.
+4. Regras do **catálogo** existem desativadas e exigem ação do usuário para serem ligadas.
+
+---
+
+## 3. Fases
+
+### Fase 1 — Modo usuário (sem driver) ← **escopo atual**
+- Filtros estáticos na WFP criados por um serviço Windows.
+- Bloqueios são **registrados** (via eventos de rede da WFP) e mostrados na interface; o usuário cria/ativa a regra **depois** do bloqueio.
+- Nenhum código em modo kernel.
+
+### Fase 2 — Callout driver (futuro, não implementar agora)
+- Driver WFP em C que **segura** a conexão não coberta por regra (`FwpsPendOperation0` / `FwpsCompleteOperation0`) e pergunta ao usuário em tempo real (pop-up "Permitir / Bloquear / Lembrar").
+- Comunicação driver ↔ serviço por IOCTL (*inverted call*). Sem resposta dentro de um tempo limite → **bloqueia**.
+- Reaproveita serviço, regras, banco e interface da fase 1.
+- Exige VM com *test signing* e depuração de kernel; distribuição exige assinatura de atestação da Microsoft (certificado EV).
+
+---
+
+## 4. Arquitetura
+
+```
+┌──────────────┐  named pipe  ┌──────────────────┐   API WFP (fwpuclnt)   ┌─────────┐
+│  FwUI (C#)   │ ───────────▶ │ FwService (C++)  │ ─────────────────────▶ │  BFE /  │
+│  usuário     │ ◀─────────── │ roda como SYSTEM │ ◀── eventos de rede ── │  WFP    │
+└──────────────┘              │                  │                        └─────────┘
+┌──────────────┐  named pipe  │  SQLite (regras  │
+│  FwCli (C++) │ ───────────▶ │  + log)          │      (fase 2) IOCTL ──▶ FwDriver (C)
+└──────────────┘              └──────────────────┘
+```
+
+- **FwService** é o único componente que cria/remove filtros WFP. Roda como `LocalSystem`, início automático, dependência do serviço `BFE`.
+- **FwUI** e **FwCli** nunca falam com a WFP; só enviam pedidos ao serviço.
+- **FwCli** também tem um modo de emergência que fala direto com a WFP (ver 9.3).
+
+### 4.1 Ferramentas e stack
+
+- **Visual Studio 2026**, uma única solução (`Firewall.slnx`).
+- C++20, x64, Unicode, `/W4`. RAII para handles (engine WFP, pipes, SQLite).
+- C# / .NET (versão LTS atual) para a interface — WPF (ou WinUI 3, **[EM ABERTO]**).
+- Dependências C++ via **vcpkg**: `sqlite3`, `nlohmann-json`.
+- Headers WFP do Windows SDK: `fwpmu.h`, `fwpmtypes.h`; link com `fwpuclnt.lib`.
+- WDK somente na fase 2 (verificar versão compatível com o VS 2026).
+
+### 4.2 Estrutura da solução
+
+```
+Firewall.slnx
+├── FwCommon/   C++  lib estática: modelo de regras, acesso ao SQLite, protocolo do pipe, tradução regra → filtros WFP
+├── FwService/  C++  serviço Windows
+├── FwCli/      C++  linha de comando (testes, administração, emergência)
+├── FwUI/       C#   interface gráfica
+├── FwDriver/   C    callout driver (fase 2 — criar só quando chegar lá)
+└── docs/            esta especificação
+```
+
+---
+
+## 5. Implementação na WFP
+
+### 5.1 Objetos
+
+- Um **provider** próprio (GUID fixo, definido em `FwCommon`).
+- Uma **sublayer** própria (GUID fixo) com peso alto. Todos os filtros do firewall ficam nela.
+- Todas as alterações de filtros feitas dentro de **transações** (`FwpmTransactionBegin0` / `FwpmTransactionCommit0`) — aplicar um conjunto de regras é atômico.
+
+### 5.2 Camadas usadas
+
+| Direção | Camadas |
+|---|---|
+| Saída | `FWPM_LAYER_ALE_AUTH_CONNECT_V4`, `FWPM_LAYER_ALE_AUTH_CONNECT_V6` |
+| Entrada | `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4`, `FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6` |
+
+### 5.3 Filtros
+
+- Em cada uma das 4 camadas: **um filtro BLOCK sem condições, com peso mínimo** (o "nega tudo").
+- Para cada regra ativa: um ou mais filtros **PERMIT** com peso maior, nas camadas correspondentes à direção da regra (e a V4 e/ou V6 conforme o endereço).
+- Guardar o **filterId** de cada filtro criado, associado à regra de origem (para remover, e para identificar nos eventos de rede).
+
+### 5.4 Mapeamento de condições
+
+| Campo da regra | Condição WFP |
+|---|---|
+| Programa (caminho) | `FWPM_CONDITION_ALE_APP_ID` (blob obtido com `FwpmGetAppIdFromFileName0`) |
+| Serviço do Windows | `FWPM_CONDITION_ALE_APP_ID` = `svchost.exe` **+** `FWPM_CONDITION_ALE_USER_ID` com security descriptor que concede ao SID do serviço (`NT SERVICE\<nome>`). **Validar** com cada serviço da tabela padrão. |
+| Protocolo | `FWPM_CONDITION_IP_PROTOCOL` (TCP=6, UDP=17, ICMP=1, ICMPv6=58) |
+| Porta remota | `FWPM_CONDITION_IP_REMOTE_PORT` (valor único ou `FWP_RANGE_TYPE` com `FWP_MATCH_RANGE`) |
+| Porta local | `FWPM_CONDITION_IP_LOCAL_PORT` |
+| Endereço remoto | `FWPM_CONDITION_IP_REMOTE_ADDRESS` (`FWP_V4_ADDR_MASK` / `FWP_V6_ADDR_AND_MASK`) |
+| ICMP tipo / código | `FWPM_CONDITION_ICMP_TYPE` / `FWPM_CONDITION_ICMP_CODE` (nas camadas ALE são aliases de porta local / remota) |
+| Loopback | `FWPM_CONDITION_FLAGS` com `FWP_CONDITION_FLAG_IS_LOOPBACK` |
+
+Várias portas ou vários programas numa regra → vários filtros (ou várias condições do mesmo campo, que a WFP combina com OU).
+
+### 5.5 Sessão e persistência
+
+- **Desenvolvimento:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. **Este é o padrão até a etapa M7.**
+- **Produção:** filtros **persistentes** (`FWPM_FILTER_FLAG_PERSISTENT`) e o "nega tudo" também como filtro de **boot** (`FWPM_FILTER_FLAG_BOOTTIME`), para proteger desde a inicialização, antes do serviço subir.
+- Ao iniciar, o serviço reconcilia: remove os filtros do seu provider que não correspondem ao banco e cria os que faltam.
+
+### 5.6 Registro de bloqueios
+
+- Ativar a coleta: `FwpmEngineSetOption0(..., FWPM_ENGINE_COLLECT_NET_EVENTS, 1)`.
+- Assinar com `FwpmNetEventSubscribe*` (usar a versão mais recente disponível no SDK).
+- Processar eventos `FWPM_NET_EVENT_TYPE_CLASSIFY_DROP` cujo `filterId` pertença ao firewall. Extrair: horário, direção, app id (caminho), protocolo, IPs e portas local/remota, camada.
+- Gravar no SQLite (tabela `events`) e notificar a interface conectada.
+- Eventos de rede são *best-effort* (podem ser agregados/limitados); a interface deve agrupar bloqueios repetidos (mesmo programa + protocolo + porta remota).
+
+### 5.7 Coexistência com o Firewall do Windows
+
+- O Firewall do Windows pode continuar ligado. Entre sublayers, BLOCK vence PERMIT; então nosso "nega tudo" prevalece sobre as permissões dele, e os bloqueios dele continuam valendo.
+- Exceção conhecida: filtros com *hard permit* (`FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT`) em outras sublayers podem passar por cima do nosso bloqueio. Documentar e, se necessário, detectar/listar na interface.
+
+---
+
+## 6. Modelo de regras
+
+### 6.1 Campos
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `id` | inteiro | chave |
+| `name` | texto | ex.: "HTTPS" |
+| `description` | texto | |
+| `category` | enum | `system`, `default`, `catalog`, `user` |
+| `direction` | enum | `out`, `in`, `both` |
+| `program_kind` | enum | `any`, `path`, `service` |
+| `program_path` | texto | caminho completo (quando `path`) |
+| `service_name` | texto | nome curto do serviço (quando `service`), ex.: `Dnscache` |
+| `signer` | texto, opcional | assinante digital esperado do executável (ver 7.3) |
+| `protocol` | enum | `tcp`, `udp`, `tcp_udp`, `icmp`, `icmpv6`, `any` |
+| `remote_ports` | lista | portas e faixas, ex.: `443`, `1024-65535` |
+| `local_ports` | lista | idem |
+| `remote_addresses` | lista | IPs/CIDR; vazio = qualquer |
+| `icmp_types` | lista | quando ICMP/ICMPv6 |
+| `enabled` | bool | |
+| `builtin` | bool | veio com o produto (não pode ser apagada, só desativada) |
+| `created_at` / `updated_at` | data/hora | |
+
+Uma regra de "programa" pode referenciar vários executáveis (ex.: HTTPS para vários navegadores). Implementação sugerida: tabela `rule_programs (rule_id, kind, path, service_name, signer)`.
+
+### 6.2 Banco (SQLite)
+
+Arquivo em `%ProgramData%\Firewall\firewall.db`, com ACL: `SYSTEM` e `Administrators` com controle total; demais usuários sem acesso. Tabelas mínimas: `rules`, `rule_programs`, `events`, `settings`. Versionar o schema (`settings.schema_version`) e migrar ao iniciar.
+
+---
+
+## 7. Tabela de regras padrão
+
+### 7.1 Regras
+
+| Nome | Direção | Programa | Protocolo | Porta remota | Porta local | Estado | Categoria |
+|---|---|---|---|---|---|---|---|
+| Loopback | ambas | qualquer | qualquer | — | — | ✅ | Sistema |
+| DHCP (saída) | saída | serviço `Dhcp` | UDP | 67 | 68 | ✅ | Sistema |
+| DHCP (entrada) | entrada | serviço `Dhcp` | UDP | 67 | 68 | ✅ | Sistema |
+| DHCPv6 | ambas | serviço `Dhcp` | UDP | 547 | 546 | ✅ | Sistema |
+| ICMPv6 essencial | ambas | qualquer | ICMPv6 | tipos 1, 2, 3, 4, 133–137 | — | ✅ | Sistema |
+| DNS | saída | serviço `Dnscache` | TCP+UDP | 53 | — | ✅ | Padrão |
+| HTTP | saída | navegadores detectados | TCP | 80 | — | ✅ | Padrão |
+| HTTPS | saída | navegadores detectados | TCP+UDP | 443 | — | ✅ | Padrão |
+| SSH | saída | clientes SSH detectados | TCP | 22 | — | ✅ | Padrão |
+| FTP (passivo) | saída | clientes FTP detectados | TCP | 21, 1024–65535 | — | ✅ | Padrão |
+| NTP (hora) | saída | serviço `W32Time` | UDP | 123 | — | ⬜ | Catálogo |
+| E-mail | saída | clientes de e-mail | TCP | 587, 465, 993, 995 | — | ⬜ | Catálogo |
+| Ping | saída | qualquer | ICMP/ICMPv6 | echo request | — | ⬜ | Catálogo |
+| Área de Trabalho Remota | entrada | serviço `TermService` | TCP | — | 3389 | ⬜ | Catálogo |
+| Servidor SSH | entrada | `sshd.exe` | TCP | — | 22 | ⬜ | Catálogo |
+| Compartilhamento (SMB) | entrada | System | TCP | — | 445 | ⬜ | Catálogo |
+
+Notas:
+- **HTTPS inclui UDP 443** por causa do HTTP/3 (QUIC).
+- **DNS** usa TCP e UDP (respostas grandes caem para TCP). Navegadores com DNS próprio/DoH usam 443, já coberto.
+- **FTP ativo não é suportado** (exige conexão de entrada do servidor). Somente passivo; recomendar SFTP (usa a regra SSH).
+- **DHCP de entrada** é necessário porque as respostas do servidor DHCP (broadcast) podem não casar com o fluxo de saída.
+- A lista de tipos ICMPv6 e o tratamento de DHCP devem ser **validados em VM** (máquina precisa obter IP v4/v6 e resolver nomes com o firewall ativo).
+
+### 7.2 Detecção de programas
+
+Na instalação e sob demanda (`fw detect`), procurar executáveis conhecidos e preencher as regras padrão com os encontrados:
+
+| Grupo | Executáveis (exemplos; verificar `Program Files`, `Program Files (x86)` e `%LocalAppData%` de cada usuário) |
+|---|---|
+| Navegadores | `chrome.exe`, `msedge.exe`, `firefox.exe`, `brave.exe`, `opera.exe` |
+| SSH | `%SystemRoot%\System32\OpenSSH\ssh.exe` (+ `scp.exe`, `sftp.exe`), `putty.exe` |
+| FTP | `filezilla.exe`, `WinSCP.exe` |
+
+### 7.3 Riscos de identificação por caminho
+
+- **Caminhos com versão** (ex.: `...\Discord\app-1.0.9175\Discord.exe`): a WFP compara o caminho exato, sem curinga. Quando houver bloqueio de um executável com mesmo nome e pasta-base de um programa já liberado, a interface deve oferecer **atualizar a regra**.
+- **Pastas graváveis pelo usuário** (`AppData`, `Downloads`, `Desktop`, `Temp`): avisar ao criar a regra, porque outro programa pode sobrescrever o executável e herdar a permissão.
+- **Assinatura digital (opcional, etapa M8):** guardar o assinante (`WinVerifyTrust` + leitura do certificado) ao criar a regra; o serviço monitora o arquivo e **suspende a regra** se o assinante mudar ou a assinatura deixar de ser válida.
+
+---
+
+## 8. Comunicação (named pipe)
+
+- Nome: `\\.\pipe\FwService`.
+- Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
+- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `detectPrograms`, `status`.
+- **Autorização [EM ABERTO]** — proposta: leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
+
+---
+
+## 9. Linha de comando (FwCli)
+
+### 9.1 Comandos
+
+```
+fw status                         estado do serviço, nº de filtros, regras ativas
+fw list [--all]                   lista regras (ativas, ou todas)
+fw enable <id|nome>               ativa regra
+fw disable <id|nome>              desativa regra
+fw allow <programa> <proto> <porta> [--in] [--remote <ip/cidr>]
+fw delete <id>
+fw events [--last N] [--follow]   últimos bloqueios
+fw detect                         detecta navegadores/clientes e atualiza regras padrão
+```
+
+### 9.2 Modo de teste (sem serviço)
+
+```
+fw test-run                       abre sessão DINÂMICA, aplica nega-tudo + regras do banco,
+                                  imprime bloqueios ao vivo, e remove tudo ao sair (Ctrl+C)
+```
+
+### 9.3 Emergência
+
+```
+fw panic                          remove a sublayer e TODOS os filtros do provider (persistentes e de boot)
+```
+
+Deve funcionar mesmo com o serviço parado ou corrompido (fala direto com a WFP). Documentar também a alternativa manual com `netsh wfp`.
+
+---
+
+## 10. Interface (FwUI)
+
+Telas mínimas da fase 1:
+
+1. **Regras** — tabela agrupada por categoria (Sistema / Padrão / Catálogo / Usuário), com liga/desliga, editar, excluir (só `user`). Desligar regra de Sistema pede confirmação.
+2. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
+3. **Assistente de regra** — escolher programa (arquivo, serviço ou "qualquer"), direção, protocolo, portas, endereço remoto; mostrar avisos da seção 7.3.
+4. **Status** — serviço rodando, nº de filtros, botão de detecção de programas.
+
+---
+
+## 11. Etapas de implementação (fase 1)
+
+| Etapa | Entrega | Critério de aceite |
+|---|---|---|
+| **M0** | Solução VS 2026 com os projetos `FwCommon`, `FwService`, `FwCli`, `FwUI`; vcpkg configurado | Compila em x64 Debug/Release |
+| **M1** | `fw test-run` com sessão dinâmica: provider, sublayer, nega-tudo nas 4 camadas + regras fixas no código (loopback, DHCP, ICMPv6, DNS, HTTP/HTTPS para qualquer programa) | Na VM: navegação funciona; `curl` para porta não liberada falha; ao encerrar, `netsh wfp show filters` não mostra filtros do provider |
+| **M2** | Modelo de regras + SQLite + tradução regra → filtros; regras com programa e serviço | Regras da tabela 7.1 carregadas do banco; HTTPS só funciona nos navegadores listados |
+| **M3** | Eventos de rede: bloqueios gravados e exibidos em `fw test-run` e `fw events` | Bloqueio de um programa não liberado aparece com caminho, direção, protocolo e destino |
+| **M4** | `FwService` (serviço Windows) + named pipe + comandos da CLI | `fw list/enable/disable/allow` funcionam contra o serviço; alterações exigem admin elevado |
+| **M5** | Detecção de programas (`fw detect`) | Regras padrão preenchidas com os navegadores/clientes da VM |
+| **M6** | `FwUI` com as telas da seção 10 | Fluxo "bloqueio → Permitir → regra criada → conexão funciona" pela interface |
+| **M7** | Persistência + filtro de boot + reconciliação ao iniciar + `fw panic` | Após reiniciar a VM, a proteção vale antes do login; `fw panic` restaura a rede |
+| **M8** | Avisos de caminho gravável, regras com caminho versionado, verificação de assinatura | Trocar o executável de uma regra com assinante faz a regra ser suspensa |
+
+---
+
+## 12. Testes e ambiente
+
+- **Sempre testar em máquina virtual** (Hyper-V) com checkpoint antes de cada teste. Um "nega tudo" com regra errada corta a rede da máquina.
+- Requer execução como administrador (a WFP exige).
+- Verificações manuais em cada etapa: `nslookup`, `curl http://` / `https://`, `ssh`, `Test-NetConnection -Port` a partir de outra máquina (entrada), `ipconfig /renew` e `/renew6` (DHCP), `netsh wfp show filters` / `netsh wfp show state`.
+- Teste de entrada: confirmar que nenhuma porta responde de fora com o firewall ativo, e que a regra de catálogo (ex.: RDP) libera só a porta dela.
+
+---
+
+## 13. Regras para quem implementa
+
+1. **Nunca** criar filtros persistentes ou de boot antes da etapa M7. Até lá, apenas sessão dinâmica.
+2. Toda alteração de filtros dentro de transação; em erro, abortar a transação e manter o estado anterior.
+3. Checar e registrar o retorno (`DWORD`/`HRESULT`) de toda chamada WFP; nenhuma falha silenciosa.
+4. GUIDs de provider e sublayer definidos uma única vez em `FwCommon`.
+5. O serviço é o único dono dos filtros (exceto `fw test-run` e `fw panic`).
+6. Não implementar nada da fase 2 (driver) sem decisão explícita.
+
+---
+
+## 14. Pontos em aberto
+
+- [ ] WPF ou WinUI 3 na interface.
+- [ ] Modelo de autorização do pipe (proposta na seção 8).
+- [ ] Lista final de tipos ICMPv6 e tratamento de DHCP/DHCPv6 (validar em VM).
+- [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
+- [ ] Retenção do log de eventos (dias / tamanho máximo).
+- [ ] Idioma da interface (pt-BR apenas, ou multilíngue).
+- [ ] Fase 2: quando iniciar e requisitos do pop-up.

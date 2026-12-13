@@ -66,3 +66,24 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Visual Studio / MSBuild
+.vs/
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+*.user
+*.suo
+*.ipdb
+*.iobj
+*.tlog
+*.log
+
+# vcpkg (modo manifesto)
+vcpkg_installed/
+
+# .NET
+FwUI/bin/
+FwUI/obj/

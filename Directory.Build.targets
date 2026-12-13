@@ -1,0 +1,5 @@
+<Project>
+  <!-- Integração do vcpkg (modo manifesto) para os projetos C++. -->
+  <Import Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(VcpkgTargetsImported)' != 'true'"
+          Project="$(VcpkgRoot)\scripts\buildsystems\msbuild\vcpkg.targets" />
+</Project>

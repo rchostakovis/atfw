@@ -1,0 +1,19 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/docs/">
+    <File Path="docs/SPEC.md" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="vcpkg.json" />
+  </Folder>
+  <Project Path="FwCommon/FwCommon.vcxproj" Id="fb1c92ef-408c-4951-a6e7-44fbea045e47" />
+  <Project Path="FwService/FwService.vcxproj" Id="e065a464-f544-4663-8ff4-a545ee4226b1" />
+  <Project Path="FwCli/FwCli.vcxproj" Id="78631e6b-3c59-43d0-b950-163c0486dd39" />
+  <Project Path="FwUI/FwUI.csproj" />
+</Solution>
