@@ -6,6 +6,7 @@
   </Configurations>
   <Folder Name="/docs/">
     <File Path="docs/SPEC.md" />
+    <File Path="docs/TESTE-M1.md" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />

@@ -1,5 +1,6 @@
 // fw — linha de comando do firewall (SPEC seção 9).
-// M0: apenas o esqueleto; os comandos chegam nas etapas M1+.
+
+#include "Commands.h"
 
 #include "fwcommon/Console.h"
 #include "fwcommon/Version.h"
@@ -14,6 +15,11 @@ void PrintUsage() {
         L"Uso: fw <comando>\n"
         L"\n"
         L"Comandos:\n"
+        L"  test-run [--dry-run] [--timeout <s>] [--yes]\n"
+        L"              aplica nega-tudo + regras fixas numa sessão DINÂMICA e mantém\n"
+        L"              até Ctrl+C (ou o timeout); ao sair, todos os filtros são removidos.\n"
+        L"              --dry-run só lista os filtros, sem tocar na WFP.\n"
+        L"              Exige administrador. Use em máquina virtual.\n"
         L"  version     mostra a versão do programa e das bibliotecas\n"
         L"  help        mostra esta ajuda\n");
 }
@@ -33,6 +39,9 @@ int wmain(int argc, wchar_t* argv[]) {
         std::wprintf(L"%s %s (%s)\n", fw::kProductName, fw::kProductVersion,
                      fw::DependencyVersions().c_str());
         return 0;
+    }
+    if (cmd == L"test-run") {
+        return fwcli::TestRun(argc, argv);
     }
     if (cmd == L"help" || cmd == L"--help" || cmd == L"-h") {
         PrintUsage();

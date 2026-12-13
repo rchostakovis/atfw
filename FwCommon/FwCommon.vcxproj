@@ -29,15 +29,24 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ItemGroup>
+    <ClCompile Include="src\BuiltinRules.cpp" />
     <ClCompile Include="src\Console.cpp" />
+    <ClCompile Include="src\Security.cpp" />
     <ClCompile Include="src\Version.cpp" />
     <ClCompile Include="src\WfpEngine.cpp" />
+    <ClCompile Include="src\WfpError.cpp" />
+    <ClCompile Include="src\WfpFilters.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="include\fwcommon\BuiltinRules.h" />
     <ClInclude Include="include\fwcommon\Console.h" />
     <ClInclude Include="include\fwcommon\Guids.h" />
+    <ClInclude Include="include\fwcommon\Rule.h" />
+    <ClInclude Include="include\fwcommon\Security.h" />
     <ClInclude Include="include\fwcommon\Version.h" />
     <ClInclude Include="include\fwcommon\WfpEngine.h" />
+    <ClInclude Include="include\fwcommon\WfpError.h" />
+    <ClInclude Include="include\fwcommon\WfpFilters.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

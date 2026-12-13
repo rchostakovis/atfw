@@ -44,6 +44,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\TestRun.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Commands.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
