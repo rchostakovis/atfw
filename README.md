@@ -76,4 +76,4 @@ machine off the network.
 
 ## License
 
-See [LICENSE](LICENSE).
+GNU General Public License v3.0 — see [LICENSE](LICENSE).
