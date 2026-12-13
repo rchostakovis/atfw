@@ -21,10 +21,22 @@ inline constexpr std::uint8_t kBlockAllWeight = 0;
 inline constexpr std::uint8_t kPermitWeight = 8;
 
 struct Condition {
-    enum class Field { Protocol, RemotePort, LocalPort, IcmpType, Flags };
+    enum class Field {
+        Protocol,
+        RemotePort,
+        LocalPort,
+        IcmpType,
+        Flags,
+        AppId,          // text = caminho completo do executável, ou "System" (first == 1)
+        UserId,         // text = SID do serviço (S-1-5-80-...); label = nome do serviço
+        RemoteAddress,  // address
+    };
     Field field;
-    std::uint32_t first = 0;  // Protocol: número do protocolo; Flags: máscara; portas/tipos: início
+    std::uint32_t first = 0;  // Protocol: número; Flags: máscara; portas/tipos: início; AppId: 1 = "System"
     std::uint32_t last = 0;   // portas/tipos: fim (== first para valor único)
+    std::wstring text;
+    std::wstring label;
+    IpNetwork address{};
 };
 
 // Descrição de um filtro, independente da WFP (testável sem privilégios).
@@ -40,9 +52,11 @@ struct FilterSpec {
 // Os 4 filtros "nega tudo" (BLOCK sem condições, peso mínimo).
 std::vector<FilterSpec> BuildBlockAllFilters();
 
-// Filtros PERMIT de uma regra. Lança std::invalid_argument se a regra for inconsistente
-// (ex.: portas com protocolo que não é TCP/UDP).
-std::vector<FilterSpec> BuildRuleFilters(const Rule& rule);
+// Filtros PERMIT de uma regra: um por programa e por camada. Lança std::invalid_argument se a
+// regra for inconsistente (ex.: portas com protocolo que não é TCP/UDP). Programas que não podem
+// ser usados agora (executável ausente, serviço inexistente) são pulados com um aviso em
+// `warnings`; se nenhum sobrar, a regra não gera filtros.
+std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstring>& warnings);
 
 const wchar_t* LayerName(Layer layer);
 std::wstring Describe(const FilterSpec& spec);

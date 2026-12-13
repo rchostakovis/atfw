@@ -3,7 +3,8 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M0 — project skeleton). It does not filter traffic yet.
+> **Status:** early development (milestone M2 — rules stored in SQLite, per-program and per-service rules).
+> Filtering is only available through the `fw test-run` test mode.
 
 ## What it does
 
@@ -37,6 +38,7 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 | `FwService` | C++20 | Windows service; the only component that creates or removes WFP filters |
 | `FwCli`     | C++20 | command line tool (`fw.exe`): administration, testing and emergency recovery |
 | `FwUI`      | C# / WPF (.NET 10) | graphical interface: rules, live block log, rule wizard, status |
+| `FwTests`   | C++20 | unit tests for `FwCommon` (no admin rights or WFP needed): run `bin\x64\Debug\FwTests.exe` |
 
 **Phase 1** (current) runs entirely in user mode: static WFP filters plus a log of what was blocked.
 **Phase 2** (future) adds a WFP callout driver that holds unknown connections and asks the user in real time.

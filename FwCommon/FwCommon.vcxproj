@@ -29,20 +29,26 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ItemGroup>
-    <ClCompile Include="src\BuiltinRules.cpp" />
+    <ClCompile Include="src\Database.cpp" />
+    <ClCompile Include="src\DefaultRules.cpp" />
+    <ClCompile Include="src\RuleText.cpp" />
     <ClCompile Include="src\Console.cpp" />
     <ClCompile Include="src\Security.cpp" />
+    <ClCompile Include="src\Text.cpp" />
     <ClCompile Include="src\Version.cpp" />
     <ClCompile Include="src\WfpEngine.cpp" />
     <ClCompile Include="src\WfpError.cpp" />
     <ClCompile Include="src\WfpFilters.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\fwcommon\BuiltinRules.h" />
+    <ClInclude Include="include\fwcommon\Database.h" />
+    <ClInclude Include="include\fwcommon\DefaultRules.h" />
     <ClInclude Include="include\fwcommon\Console.h" />
     <ClInclude Include="include\fwcommon\Guids.h" />
     <ClInclude Include="include\fwcommon\Rule.h" />
+    <ClInclude Include="include\fwcommon\RuleText.h" />
     <ClInclude Include="include\fwcommon\Security.h" />
+    <ClInclude Include="include\fwcommon\Text.h" />
     <ClInclude Include="include\fwcommon\Version.h" />
     <ClInclude Include="include\fwcommon\WfpEngine.h" />
     <ClInclude Include="include\fwcommon\WfpError.h" />

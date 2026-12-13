@@ -1,0 +1,130 @@
+// fw list (SPEC 9.1). Até a M4 lê o banco diretamente; depois, via serviço.
+
+#include "Commands.h"
+
+#include "fwcommon/RuleText.h"
+#include "fwcommon/Text.h"
+
+#include <cstdio>
+#include <string_view>
+
+namespace fwcli {
+
+namespace {
+
+const wchar_t* CategoryTitle(fw::Category c) {
+    switch (c) {
+        case fw::Category::System:
+            return L"Sistema";
+        case fw::Category::Default:
+            return L"Padrão";
+        case fw::Category::Catalog:
+            return L"Catálogo";
+        case fw::Category::User:
+            return L"Usuário";
+    }
+    return L"?";
+}
+
+const wchar_t* DirectionText(fw::Direction d) {
+    switch (d) {
+        case fw::Direction::Out:
+            return L"saída";
+        case fw::Direction::In:
+            return L"entrada";
+        case fw::Direction::Both:
+            return L"ambas";
+    }
+    return L"?";
+}
+
+}  // namespace
+
+std::optional<fw::Database> OpenDatabase(const std::wstring& path) {
+    const std::wstring file = path.empty() ? fw::DefaultDatabasePath() : path;
+    try {
+        fw::Database db = fw::Database::Open(file);
+        if (db.WasCreated()) {
+            std::wprintf(L"Banco criado com as regras padrão: %s\n\n", file.c_str());
+        }
+        return db;
+    } catch (const fw::DatabaseError& e) {
+        std::fwprintf(stderr, L"fw: banco %s: %s\n", file.c_str(), fw::FromUtf8(e.what()).c_str());
+        if (path.empty()) {
+            std::fwprintf(stderr, L"fw: o banco padrão exige um prompt de administrador.\n");
+        }
+        return std::nullopt;
+    }
+}
+
+int List(int argc, wchar_t* argv[]) {
+    bool all = false;
+    std::wstring dbPath;
+    for (int i = 2; i < argc; ++i) {
+        const std::wstring_view arg = argv[i];
+        if (arg == L"--all") {
+            all = true;
+        } else if (arg == L"--db" && i + 1 < argc) {
+            dbPath = argv[++i];
+        } else {
+            std::fwprintf(stderr, L"fw: opção desconhecida para list: %s\n", argv[i]);
+            return 1;
+        }
+    }
+
+    auto db = OpenDatabase(dbPath);
+    if (!db) {
+        return 1;
+    }
+
+    std::vector<fw::Rule> rules;
+    try {
+        rules = db->LoadRules(!all);
+    } catch (const fw::DatabaseError& e) {
+        std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
+        return 1;
+    }
+
+    bool first = true;
+    fw::Category current{};
+    for (const fw::Rule& r : rules) {
+        if (first || r.category != current) {
+            std::wprintf(L"%s%s\n", first ? L"" : L"\n", CategoryTitle(r.category));
+            current = r.category;
+            first = false;
+        }
+        std::wstring ports;
+        if (!r.remotePorts.empty()) {
+            ports += L" remota " + fw::FormatPortList(r.remotePorts);
+        }
+        if (!r.localPorts.empty()) {
+            ports += L" local " + fw::FormatPortList(r.localPorts);
+        }
+        if (!r.icmpTypes.empty()) {
+            ports += L" tipos " + fw::FormatPortList(r.icmpTypes);
+        }
+        if (!r.remoteAddresses.empty()) {
+            ports += L" para " + fw::FormatAddressList(r.remoteAddresses);
+        }
+        if (r.loopbackOnly) {
+            ports += L" (loopback)";
+        }
+        std::wprintf(L"  %3lld %s %-26s %-8s %-8s%s\n", static_cast<long long>(r.id),
+                     r.enabled ? L"[x]" : L"[ ]", r.name.c_str(), DirectionText(r.direction),
+                     fw::ToText(r.protocol), ports.c_str());
+        if (r.programs.empty()) {
+            std::wprintf(L"        programas: (nenhum detectado; regra sem efeito)\n");
+        }
+        for (const fw::Program& p : r.programs) {
+            if (p.kind != fw::ProgramKind::Any) {
+                std::wprintf(L"        programa: %s\n", fw::Describe(p).c_str());
+            }
+        }
+    }
+    if (rules.empty()) {
+        std::wprintf(all ? L"Nenhuma regra.\n" : L"Nenhuma regra ativa (use --all).\n");
+    }
+    return 0;
+}
+
+}  // namespace fwcli

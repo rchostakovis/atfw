@@ -7,6 +7,7 @@
   <Folder Name="/docs/">
     <File Path="docs/SPEC.md" />
     <File Path="docs/TESTE-M1.md" />
+    <File Path="docs/TESTE-M2.md" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
@@ -16,5 +17,6 @@
   <Project Path="FwCommon/FwCommon.vcxproj" Id="fb1c92ef-408c-4951-a6e7-44fbea045e47" />
   <Project Path="FwService/FwService.vcxproj" Id="e065a464-f544-4663-8ff4-a545ee4226b1" />
   <Project Path="FwCli/FwCli.vcxproj" Id="78631e6b-3c59-43d0-b950-163c0486dd39" />
+  <Project Path="FwTests/FwTests.vcxproj" Id="32ba06d2-e6af-42d5-9610-6bfa37f20c61" />
   <Project Path="FwUI/FwUI.csproj" />
 </Solution>

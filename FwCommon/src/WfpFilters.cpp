@@ -1,6 +1,9 @@
 #include "fwcommon/WfpFilters.h"
 
 #include "fwcommon/Guids.h"
+#include "fwcommon/RuleText.h"
+#include "fwcommon/Security.h"
+#include "fwcommon/Text.h"
 #include "fwcommon/WfpError.h"
 
 // Define os GUIDs das camadas/condições da WFP (declarados com DEFINE_GUID em fwpmu.h)
@@ -8,8 +11,11 @@
 #include <initguid.h>
 
 #include <fwpmu.h>
+#include <sddl.h>
 
+#include <cstring>
 #include <format>
+#include <memory>
 #include <stdexcept>
 
 namespace fw {
@@ -65,7 +71,7 @@ void AppendRanges(std::vector<Condition>& out, Condition::Field field,
         if (r.first > r.last) {
             throw std::invalid_argument("faixa de portas/tipos invertida");
         }
-        out.push_back({field, r.first, r.last});
+        out.push_back({.field = field, .first = r.first, .last = r.last});
     }
 }
 
@@ -95,6 +101,12 @@ const GUID& FieldKey(Condition::Field field) {
             return FWPM_CONDITION_ICMP_TYPE;  // alias de IP_LOCAL_PORT nas camadas ALE
         case Condition::Field::Flags:
             return FWPM_CONDITION_FLAGS;
+        case Condition::Field::AppId:
+            return FWPM_CONDITION_ALE_APP_ID;
+        case Condition::Field::UserId:
+            return FWPM_CONDITION_ALE_USER_ID;
+        case Condition::Field::RemoteAddress:
+            return FWPM_CONDITION_IP_REMOTE_ADDRESS;
     }
     throw std::invalid_argument("campo inválido");
 }
@@ -111,9 +123,70 @@ const wchar_t* FieldName(Condition::Field field) {
             return L"icmp";
         case Condition::Field::Flags:
             return L"flags";
+        case Condition::Field::AppId:
+            return L"app";
+        case Condition::Field::UserId:
+            return L"svc";
+        case Condition::Field::RemoteAddress:
+            return L"raddr";
     }
     return L"?";
 }
+
+std::wstring FileNameOf(const std::wstring& path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? path : path.substr(slash + 1);
+}
+
+// Condições de um programa e o rótulo usado no nome do filtro. Retorna false (com aviso)
+// se o programa não puder ser usado agora.
+bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Condition>& out,
+                       std::wstring& label, std::vector<std::wstring>& warnings) {
+    switch (program.kind) {
+        case ProgramKind::Any:
+            label.clear();
+            return true;
+
+        case ProgramKind::Path: {
+            const std::wstring path = ExpandEnv(program.path);
+            if (!FileExists(path)) {
+                warnings.push_back(std::format(L"regra \"{}\": programa não encontrado, ignorado: {}",
+                                               rule.name, path));
+                return false;
+            }
+            out.push_back({.field = Condition::Field::AppId, .text = path});
+            label = FileNameOf(path);
+            return true;
+        }
+
+        case ProgramKind::Service: {
+            const auto sid = ServiceSid(program.serviceName);
+            if (!sid) {
+                warnings.push_back(std::format(L"regra \"{}\": serviço não encontrado, ignorado: {}",
+                                               rule.name, program.serviceName));
+                return false;
+            }
+            out.push_back({.field = Condition::Field::AppId,
+                           .text = ExpandEnv(L"%SystemRoot%\\System32\\svchost.exe")});
+            out.push_back({.field = Condition::Field::UserId,
+                           .text = *sid,
+                           .label = program.serviceName});
+            label = program.serviceName;
+            return true;
+        }
+
+        case ProgramKind::System:
+            out.push_back({.field = Condition::Field::AppId, .first = 1, .text = L"System"});
+            label = L"System";
+            return true;
+    }
+    throw std::invalid_argument("tipo de programa inválido");
+}
+
+struct ResolvedProgram {
+    std::vector<Condition> conditions;
+    std::wstring label;
+};
 
 }  // namespace
 
@@ -126,7 +199,7 @@ std::vector<FilterSpec> BuildBlockAllFilters() {
     return specs;
 }
 
-std::vector<FilterSpec> BuildRuleFilters(const Rule& rule) {
+std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstring>& warnings) {
     if ((!rule.remotePorts.empty() || !rule.localPorts.empty()) && !HasPorts(rule.protocol)) {
         throw std::invalid_argument("portas exigem protocolo TCP e/ou UDP");
     }
@@ -134,26 +207,61 @@ std::vector<FilterSpec> BuildRuleFilters(const Rule& rule) {
         throw std::invalid_argument("tipos ICMP exigem protocolo ICMP ou ICMPv6");
     }
 
+    std::vector<ResolvedProgram> programs;
+    for (const Program& program : rule.programs) {
+        ResolvedProgram resolved;
+        if (ProgramConditions(rule, program, resolved.conditions, resolved.label, warnings)) {
+            programs.push_back(std::move(resolved));
+        }
+    }
+    if (programs.empty()) {
+        warnings.push_back(std::format(
+            L"regra \"{}\": nenhum programa utilizável; a regra não gera filtros", rule.name));
+        return {};
+    }
+
     std::vector<FilterSpec> specs;
     for (Layer layer : LayersFor(rule.direction)) {
+        const bool v6 = IsV6(layer);
         // ICMP só existe em IPv4 e ICMPv6 só em IPv6.
-        if ((rule.protocol == Protocol::Icmp && IsV6(layer)) ||
-            (rule.protocol == Protocol::IcmpV6 && !IsV6(layer))) {
+        if ((rule.protocol == Protocol::Icmp && v6) || (rule.protocol == Protocol::IcmpV6 && !v6)) {
             continue;
         }
 
-        FilterSpec spec{layer, Action::Permit, kPermitWeight, L"atfw: " + rule.name, {}};
-        if (rule.loopbackOnly) {
-            spec.conditions.push_back(
-                {Condition::Field::Flags, FWP_CONDITION_FLAG_IS_LOOPBACK, 0});
+        // Endereços remotos da família desta camada. Se a regra tem endereços, mas nenhum
+        // desta família, a camada não recebe filtro.
+        std::vector<Condition> addresses;
+        for (const IpNetwork& net : rule.remoteAddresses) {
+            if (net.v6 == v6) {
+                addresses.push_back({.field = Condition::Field::RemoteAddress, .address = net});
+            }
         }
-        for (std::uint32_t proto : ProtocolNumbers(rule.protocol)) {
-            spec.conditions.push_back({Condition::Field::Protocol, proto, proto});
+        if (!rule.remoteAddresses.empty() && addresses.empty()) {
+            continue;
         }
-        AppendRanges(spec.conditions, Condition::Field::RemotePort, rule.remotePorts);
-        AppendRanges(spec.conditions, Condition::Field::LocalPort, rule.localPorts);
-        AppendRanges(spec.conditions, Condition::Field::IcmpType, rule.icmpTypes);
-        specs.push_back(std::move(spec));
+
+        for (const ResolvedProgram& program : programs) {
+            FilterSpec spec{layer, Action::Permit, kPermitWeight,
+                            program.label.empty()
+                                ? L"atfw: " + rule.name
+                                : std::format(L"atfw: {} ({})", rule.name, program.label),
+                            {}};
+            if (rule.loopbackOnly) {
+                spec.conditions.push_back(
+                    {.field = Condition::Field::Flags, .first = FWP_CONDITION_FLAG_IS_LOOPBACK});
+            }
+            spec.conditions.insert(spec.conditions.end(), program.conditions.begin(),
+                                   program.conditions.end());
+            for (std::uint32_t proto : ProtocolNumbers(rule.protocol)) {
+                spec.conditions.push_back(
+                    {.field = Condition::Field::Protocol, .first = proto, .last = proto});
+            }
+            AppendRanges(spec.conditions, Condition::Field::RemotePort, rule.remotePorts);
+            AppendRanges(spec.conditions, Condition::Field::LocalPort, rule.localPorts);
+            AppendRanges(spec.conditions, Condition::Field::IcmpType, rule.icmpTypes);
+            spec.conditions.insert(spec.conditions.end(), addresses.begin(), addresses.end());
+            specs.push_back(std::move(spec));
+        }
     }
     return specs;
 }
@@ -177,7 +285,18 @@ std::wstring Describe(const FilterSpec& spec) {
                                    spec.action == Action::Permit ? L"PERMIT" : L"BLOCK",
                                    spec.weight, spec.name);
     for (const Condition& c : spec.conditions) {
-        if (c.field == Condition::Field::Flags) {
+        if (c.field == Condition::Field::AppId) {
+            // O app do serviço (svchost) é implícito no [svc=...].
+            const bool next_is_svc = &c != &spec.conditions.back() &&
+                                     (&c + 1)->field == Condition::Field::UserId;
+            if (!next_is_svc) {
+                out += std::format(L" [app={}]", c.text);
+            }
+        } else if (c.field == Condition::Field::UserId) {
+            out += std::format(L" [svc={}]", c.label);
+        } else if (c.field == Condition::Field::RemoteAddress) {
+            out += std::format(L" [raddr={}]", FormatIpNetwork(c.address));
+        } else if (c.field == Condition::Field::Flags) {
             out += c.first == FWP_CONDITION_FLAG_IS_LOOPBACK ? L" [loopback]"
                                                               : std::format(L" [flags=0x{:X}]", c.first);
         } else if (c.first == c.last) {
@@ -223,10 +342,33 @@ void AddProviderAndSublayer(HANDLE engine) {
     CheckWfp(L"FwpmSubLayerAdd0", FwpmSubLayerAdd0(engine, &sublayer, nullptr));
 }
 
+namespace {
+
+struct FwpmBlobDeleter {
+    void operator()(FWP_BYTE_BLOB* blob) const noexcept {
+        FwpmFreeMemory0(reinterpret_cast<void**>(&blob));
+    }
+};
+struct LocalDeleter {
+    void operator()(void* p) const noexcept { LocalFree(p); }
+};
+
+}  // namespace
+
 std::uint64_t AddFilter(HANDLE engine, const FilterSpec& spec) {
-    // Armazenamento estável para os FWP_RANGE0 apontados pelas condições.
+    // Armazenamento estável para os valores apontados pelas condições (vivem até o fim da função).
+    const size_t n = spec.conditions.size();
     std::vector<FWP_RANGE0> ranges;
-    ranges.reserve(spec.conditions.size());
+    ranges.reserve(n);
+    std::vector<std::unique_ptr<FWP_BYTE_BLOB, FwpmBlobDeleter>> appIds;
+    std::vector<FWP_BYTE_BLOB> blobs;  // "System" e security descriptors
+    blobs.reserve(n);
+    std::vector<std::unique_ptr<void, LocalDeleter>> descriptors;
+    std::vector<FWP_V4_ADDR_AND_MASK> v4;
+    v4.reserve(n);
+    std::vector<FWP_V6_ADDR_AND_MASK> v6;
+    v6.reserve(n);
+    static wchar_t kSystemAppId[] = L"System";
     std::vector<FWPM_FILTER_CONDITION0> conditions;
     conditions.reserve(spec.conditions.size());
 
@@ -243,6 +385,63 @@ std::uint64_t AddFilter(HANDLE engine, const FilterSpec& spec) {
                 fc.matchType = FWP_MATCH_FLAGS_ALL_SET;
                 fc.conditionValue.type = FWP_UINT32;
                 fc.conditionValue.uint32 = c.first;
+                break;
+            case Condition::Field::AppId:
+                fc.matchType = FWP_MATCH_EQUAL;
+                fc.conditionValue.type = FWP_BYTE_BLOB_TYPE;
+                if (c.first == 1) {
+                    // O processo System é identificado pelo app id literal "System".
+                    FWP_BYTE_BLOB& b = blobs.emplace_back();
+                    b.size = sizeof(kSystemAppId);
+                    b.data = reinterpret_cast<UINT8*>(kSystemAppId);
+                    fc.conditionValue.byteBlob = &b;
+                } else {
+                    FWP_BYTE_BLOB* appId = nullptr;
+                    CheckWfp(L"FwpmGetAppIdFromFileName0",
+                             FwpmGetAppIdFromFileName0(c.text.c_str(), &appId));
+                    appIds.emplace_back(appId);
+                    fc.conditionValue.byteBlob = appId;
+                }
+                break;
+            case Condition::Field::UserId: {
+                // Concede FWP_ACTRL_MATCH_FILTER (bit 0x1 = "CC" em SDDL) ao SID do serviço:
+                // casa quando o token do processo contém o SID do serviço.
+                const std::wstring sddl = L"O:LSD:(A;;CC;;;" + c.text + L")";
+                PSECURITY_DESCRIPTOR sd = nullptr;
+                ULONG sdSize = 0;
+                if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                        sddl.c_str(), SDDL_REVISION_1, &sd, &sdSize)) {
+                    throw WfpError(L"ConvertStringSecurityDescriptorToSecurityDescriptorW",
+                                   GetLastError());
+                }
+                descriptors.emplace_back(sd);
+                FWP_BYTE_BLOB& b = blobs.emplace_back();
+                b.size = sdSize;
+                b.data = static_cast<UINT8*>(sd);
+                fc.matchType = FWP_MATCH_EQUAL;
+                fc.conditionValue.type = FWP_SECURITY_DESCRIPTOR_TYPE;
+                fc.conditionValue.sd = &b;
+                break;
+            }
+            case Condition::Field::RemoteAddress:
+                fc.matchType = FWP_MATCH_EQUAL;
+                if (c.address.v6) {
+                    FWP_V6_ADDR_AND_MASK& m = v6.emplace_back();
+                    std::memcpy(m.addr, c.address.bytes.data(), 16);
+                    m.prefixLength = c.address.prefix;
+                    fc.conditionValue.type = FWP_V6_ADDR_MASK;
+                    fc.conditionValue.v6AddrMask = &m;
+                } else {
+                    // A WFP usa endereços IPv4 em ordem de host.
+                    const auto& b = c.address.bytes;
+                    FWP_V4_ADDR_AND_MASK& m = v4.emplace_back();
+                    m.addr = (UINT32{b[0]} << 24) | (UINT32{b[1]} << 16) | (UINT32{b[2]} << 8) |
+                             UINT32{b[3]};
+                    m.mask = c.address.prefix == 0 ? 0u : (0xFFFFFFFFu << (32 - c.address.prefix));
+                    m.addr &= m.mask;
+                    fc.conditionValue.type = FWP_V4_ADDR_MASK;
+                    fc.conditionValue.v4AddrMask = &m;
+                }
                 break;
             case Condition::Field::RemotePort:
             case Condition::Field::LocalPort:

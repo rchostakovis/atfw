@@ -15,11 +15,17 @@ void PrintUsage() {
         L"Uso: fw <comando>\n"
         L"\n"
         L"Comandos:\n"
+        L"  list [--all]\n"
+        L"              lista as regras ativas (ou todas)\n"
         L"  test-run [--dry-run] [--timeout <s>] [--yes]\n"
-        L"              aplica nega-tudo + regras fixas numa sessão DINÂMICA e mantém\n"
+        L"              aplica nega-tudo + regras ativas numa sessão DINÂMICA e mantém\n"
         L"              até Ctrl+C (ou o timeout); ao sair, todos os filtros são removidos.\n"
         L"              --dry-run só lista os filtros, sem tocar na WFP.\n"
         L"              Exige administrador. Use em máquina virtual.\n"
+        L"\n"
+        L"  Opção comum: --db <arquivo> usa outro banco (padrão: %%ProgramData%%\\Firewall\\firewall.db,\n"
+        L"              que exige administrador).\n"
+        L"\n"
         L"  version     mostra a versão do programa e das bibliotecas\n"
         L"  help        mostra esta ajuda\n");
 }
@@ -39,6 +45,9 @@ int wmain(int argc, wchar_t* argv[]) {
         std::wprintf(L"%s %s (%s)\n", fw::kProductName, fw::kProductVersion,
                      fw::DependencyVersions().c_str());
         return 0;
+    }
+    if (cmd == L"list") {
+        return fwcli::List(argc, argv);
     }
     if (cmd == L"test-run") {
         return fwcli::TestRun(argc, argv);

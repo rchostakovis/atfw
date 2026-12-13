@@ -1,0 +1,394 @@
+#include "fwcommon/Database.h"
+
+#include "fwcommon/DefaultRules.h"
+#include "fwcommon/RuleText.h"
+#include "fwcommon/Text.h"
+
+#include <windows.h>
+
+#include <sddl.h>
+#include <shlobj.h>
+#include <sqlite3.h>
+
+#include <format>
+#include <utility>
+
+#pragma comment(lib, "Shell32.lib")
+#pragma comment(lib, "Ole32.lib")
+
+namespace fw {
+
+namespace {
+
+// --- Schema ---------------------------------------------------------------
+
+constexpr const char* kSchemaV1 = R"sql(
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE rules (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    builtin_key      TEXT UNIQUE,
+    name             TEXT NOT NULL,
+    description      TEXT NOT NULL DEFAULT '',
+    category         TEXT NOT NULL CHECK (category IN ('system','default','catalog','user')),
+    direction        TEXT NOT NULL CHECK (direction IN ('out','in','both')),
+    protocol         TEXT NOT NULL CHECK (protocol IN ('any','tcp','udp','tcp_udp','icmp','icmpv6')),
+    remote_ports     TEXT NOT NULL DEFAULT '',
+    local_ports      TEXT NOT NULL DEFAULT '',
+    remote_addresses TEXT NOT NULL DEFAULT '',
+    icmp_types       TEXT NOT NULL DEFAULT '',
+    loopback_only    INTEGER NOT NULL DEFAULT 0,
+    enabled          INTEGER NOT NULL DEFAULT 0,
+    builtin          INTEGER NOT NULL DEFAULT 0,
+    created_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+    updated_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+
+CREATE TABLE rule_programs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    rule_id      INTEGER NOT NULL REFERENCES rules(id) ON DELETE CASCADE,
+    kind         TEXT NOT NULL CHECK (kind IN ('any','path','service','system')),
+    path         TEXT NOT NULL DEFAULT '',
+    service_name TEXT NOT NULL DEFAULT '',
+    signer       TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX rule_programs_rule ON rule_programs(rule_id);
+
+CREATE TABLE events (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    time           TEXT NOT NULL,
+    direction      TEXT NOT NULL,
+    app_path       TEXT NOT NULL DEFAULT '',
+    protocol       INTEGER NOT NULL,
+    local_address  TEXT NOT NULL DEFAULT '',
+    local_port     INTEGER NOT NULL DEFAULT 0,
+    remote_address TEXT NOT NULL DEFAULT '',
+    remote_port    INTEGER NOT NULL DEFAULT 0,
+    layer          TEXT NOT NULL DEFAULT '',
+    filter_id      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX events_time ON events(time);
+)sql";
+
+// --- Helpers --------------------------------------------------------------
+
+std::string Utf8(const std::wstring& s) { return ToUtf8(s); }
+
+[[noreturn]] void Fail(sqlite3* db, const char* what) {
+    throw DatabaseError(std::format("{}: {}", what, db ? sqlite3_errmsg(db) : "sem conexão"));
+}
+
+class Statement {
+public:
+    Statement(sqlite3* db, const char* sql) : db_(db) {
+        if (sqlite3_prepare_v2(db, sql, -1, &stmt_, nullptr) != SQLITE_OK) {
+            Fail(db, "sqlite3_prepare_v2");
+        }
+    }
+    ~Statement() { sqlite3_finalize(stmt_); }
+    Statement(const Statement&) = delete;
+    Statement& operator=(const Statement&) = delete;
+
+    Statement& Bind(int index, const std::wstring& value) {
+        const std::string utf8 = Utf8(value);
+        Check(sqlite3_bind_text(stmt_, index, utf8.c_str(), static_cast<int>(utf8.size()),
+                                SQLITE_TRANSIENT));
+        return *this;
+    }
+    Statement& Bind(int index, std::int64_t value) {
+        Check(sqlite3_bind_int64(stmt_, index, value));
+        return *this;
+    }
+    void Reset() {
+        sqlite3_reset(stmt_);
+        sqlite3_clear_bindings(stmt_);
+    }
+    Statement& BindNull(int index) {
+        Check(sqlite3_bind_null(stmt_, index));
+        return *this;
+    }
+
+    // true se há uma linha; false no fim.
+    bool Step() {
+        const int rc = sqlite3_step(stmt_);
+        if (rc == SQLITE_ROW) {
+            return true;
+        }
+        if (rc == SQLITE_DONE) {
+            return false;
+        }
+        Fail(db_, "sqlite3_step");
+    }
+
+    std::wstring Text(int col) const {
+        const auto* p = reinterpret_cast<const char*>(sqlite3_column_text(stmt_, col));
+        return p ? FromUtf8(p) : std::wstring();
+    }
+    std::int64_t Int(int col) const { return sqlite3_column_int64(stmt_, col); }
+
+private:
+    void Check(int rc) {
+        if (rc != SQLITE_OK) {
+            Fail(db_, "sqlite3_bind");
+        }
+    }
+
+    sqlite3* db_;
+    sqlite3_stmt* stmt_ = nullptr;
+};
+
+// Cria a pasta do banco com ACL: SYSTEM e Administradores com controle total, herdável;
+// sem herança do pai (demais usuários sem acesso). SPEC 6.2.
+void CreateProtectedDirectory(const std::wstring& dir) {
+    if (GetFileAttributesW(dir.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &sd, nullptr)) {
+        throw DatabaseError(ToUtf8(std::format(L"descritor de segurança inválido ({})",
+                                               GetLastError())));
+    }
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    const BOOL ok = CreateDirectoryW(dir.c_str(), &sa);
+    const DWORD err = GetLastError();
+    LocalFree(sd);
+    if (!ok && err != ERROR_ALREADY_EXISTS) {
+        throw DatabaseError(ToUtf8(std::format(
+            L"não foi possível criar {} (erro {}{})", dir, err,
+            err == ERROR_ACCESS_DENIED ? L": exige administrador" : L"")));
+    }
+}
+
+std::wstring ParentDirectory(const std::wstring& path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
+}  // namespace
+
+std::wstring DefaultDatabasePath() {
+    PWSTR programData = nullptr;
+    std::wstring base;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &programData))) {
+        base = programData;
+    } else {
+        base = ExpandEnv(L"%ProgramData%");
+    }
+    CoTaskMemFree(programData);
+    return base + L"\\Firewall\\firewall.db";
+}
+
+Database Database::Open(const std::wstring& path) {
+    const bool isDefault = _wcsicmp(path.c_str(), DefaultDatabasePath().c_str()) == 0;
+    if (isDefault) {
+        CreateProtectedDirectory(ParentDirectory(path));
+    }
+    const bool existed = FileExists(path);
+
+    sqlite3* raw = nullptr;
+    const int rc = sqlite3_open_v2(Utf8(path).c_str(), &raw,
+                                   SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE |
+                                       SQLITE_OPEN_FULLMUTEX,
+                                   nullptr);
+    Database db(raw);  // fecha mesmo em erro
+    if (rc != SQLITE_OK) {
+        throw DatabaseError(std::format("não foi possível abrir o banco {}: {}", Utf8(path),
+                                        raw ? sqlite3_errmsg(raw) : "sem memória"));
+    }
+    sqlite3_busy_timeout(raw, 5000);
+    db.Exec("PRAGMA foreign_keys = ON;");
+    db.Exec("PRAGMA journal_mode = WAL;");
+
+    db.Migrate();
+    db.created_ = !existed || db.LoadRules(false).empty();
+    if (db.created_) {
+        db.Seed();
+    }
+    return db;
+}
+
+Database::~Database() {
+    if (db_ != nullptr) {
+        sqlite3_close_v2(db_);
+    }
+}
+
+Database::Database(Database&& other) noexcept
+    : db_(std::exchange(other.db_, nullptr)), created_(other.created_) {}
+
+Database& Database::operator=(Database&& other) noexcept {
+    if (this != &other) {
+        if (db_ != nullptr) {
+            sqlite3_close_v2(db_);
+        }
+        db_ = std::exchange(other.db_, nullptr);
+        created_ = other.created_;
+    }
+    return *this;
+}
+
+void Database::Exec(const char* sql) const {
+    char* error = nullptr;
+    if (sqlite3_exec(db_, sql, nullptr, nullptr, &error) != SQLITE_OK) {
+        std::string message = error ? error : "erro desconhecido";
+        sqlite3_free(error);
+        throw DatabaseError("sqlite3_exec: " + message);
+    }
+}
+
+int Database::SchemaVersion() const {
+    Statement check(db_,
+                    "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='settings'");
+    check.Step();
+    if (check.Int(0) == 0) {
+        return 0;
+    }
+    Statement s(db_, "SELECT value FROM settings WHERE key='schema_version'");
+    return s.Step() ? std::stoi(Utf8(s.Text(0))) : 0;
+}
+
+void Database::Migrate() {
+    const int version = SchemaVersion();
+    if (version > kSchemaVersion) {
+        throw DatabaseError(std::format(
+            "banco com schema {} é mais novo que esta versão do programa (schema {})", version,
+            kSchemaVersion));
+    }
+    if (version == kSchemaVersion) {
+        return;
+    }
+    Exec("BEGIN IMMEDIATE;");
+    try {
+        if (version < 1) {
+            Exec(kSchemaV1);
+        }
+        // Migrações futuras: if (version < 2) { ... }
+        Statement s(db_,
+                    "INSERT INTO settings(key, value) VALUES('schema_version', ?1) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+        s.Bind(1, std::to_wstring(kSchemaVersion)).Step();
+        Exec("COMMIT;");
+    } catch (...) {
+        sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+        throw;
+    }
+}
+
+void Database::Seed() {
+    Exec("BEGIN IMMEDIATE;");
+    try {
+        for (const Rule& rule : DefaultRules()) {
+            InsertRule(rule);
+        }
+        Exec("COMMIT;");
+    } catch (...) {
+        sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+        throw;
+    }
+}
+
+std::int64_t Database::InsertRule(const Rule& rule) {
+    Statement s(db_, R"sql(
+        INSERT INTO rules(builtin_key, name, description, category, direction, protocol,
+                          remote_ports, local_ports, remote_addresses, icmp_types,
+                          loopback_only, enabled, builtin)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13))sql");
+    if (rule.builtinKey.empty()) {
+        s.BindNull(1);
+    } else {
+        s.Bind(1, rule.builtinKey);
+    }
+    s.Bind(2, rule.name)
+        .Bind(3, rule.description)
+        .Bind(4, std::wstring(ToText(rule.category)))
+        .Bind(5, std::wstring(ToText(rule.direction)))
+        .Bind(6, std::wstring(ToText(rule.protocol)))
+        .Bind(7, FormatPortList(rule.remotePorts))
+        .Bind(8, FormatPortList(rule.localPorts))
+        .Bind(9, FormatAddressList(rule.remoteAddresses))
+        .Bind(10, FormatPortList(rule.icmpTypes))
+        .Bind(11, std::int64_t{rule.loopbackOnly})
+        .Bind(12, std::int64_t{rule.enabled})
+        .Bind(13, std::int64_t{rule.builtin});
+    s.Step();
+    const std::int64_t id = sqlite3_last_insert_rowid(db_);
+
+    for (const Program& p : rule.programs) {
+        Statement ps(db_,
+                     "INSERT INTO rule_programs(rule_id, kind, path, service_name, signer) "
+                     "VALUES (?1, ?2, ?3, ?4, ?5)");
+        ps.Bind(1, id)
+            .Bind(2, std::wstring(ToText(p.kind)))
+            .Bind(3, p.path)
+            .Bind(4, p.serviceName)
+            .Bind(5, p.signer);
+        ps.Step();
+    }
+    return id;
+}
+
+std::vector<Rule> Database::LoadRules(bool enabledOnly) const {
+    std::vector<Rule> rules;
+    {
+        Statement s(db_, R"sql(
+            SELECT id, coalesce(builtin_key, ''), name, description, category, direction, protocol,
+                   remote_ports, local_ports, remote_addresses, icmp_types,
+                   loopback_only, enabled, builtin, created_at, updated_at
+            FROM rules
+            WHERE ?1 = 0 OR enabled = 1
+            ORDER BY CASE category WHEN 'system' THEN 0 WHEN 'default' THEN 1
+                                   WHEN 'catalog' THEN 2 ELSE 3 END, id)sql");
+        s.Bind(1, std::int64_t{enabledOnly});
+        while (s.Step()) {
+            Rule r;
+            r.id = s.Int(0);
+            try {
+                r.builtinKey = s.Text(1);
+                r.name = s.Text(2);
+                r.description = s.Text(3);
+                r.category = ParseCategory(s.Text(4));
+                r.direction = ParseDirection(s.Text(5));
+                r.protocol = ParseProtocol(s.Text(6));
+                r.remotePorts = ParsePortList(s.Text(7));
+                r.localPorts = ParsePortList(s.Text(8));
+                r.remoteAddresses = ParseAddressList(s.Text(9));
+                r.icmpTypes = ParsePortList(s.Text(10));
+            } catch (const std::invalid_argument& e) {
+                throw DatabaseError(std::format("regra {} inválida no banco: {}", r.id, e.what()));
+            }
+            r.loopbackOnly = s.Int(11) != 0;
+            r.enabled = s.Int(12) != 0;
+            r.builtin = s.Int(13) != 0;
+            r.createdAt = s.Text(14);
+            r.updatedAt = s.Text(15);
+            rules.push_back(std::move(r));
+        }
+    }
+
+    Statement ps(db_,
+                 "SELECT kind, path, service_name, signer FROM rule_programs "
+                 "WHERE rule_id = ?1 ORDER BY id");
+    for (Rule& r : rules) {
+        ps.Reset();
+        ps.Bind(1, r.id);
+        while (ps.Step()) {
+            Program p;
+            try {
+                p.kind = ParseProgramKind(ps.Text(0));
+            } catch (const std::invalid_argument& e) {
+                throw DatabaseError(std::format("programa da regra {} inválido: {}", r.id, e.what()));
+            }
+            p.path = ps.Text(1);
+            p.serviceName = ps.Text(2);
+            p.signer = ps.Text(3);
+            r.programs.push_back(std::move(p));
+        }
+    }
+    return rules;
+}
+
+}  // namespace fw

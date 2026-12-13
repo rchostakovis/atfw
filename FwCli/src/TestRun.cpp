@@ -1,10 +1,10 @@
-// fw test-run (SPEC 9.2): sessão DINÂMICA com nega-tudo + regras fixas da M1.
+// fw test-run (SPEC 9.2): sessão DINÂMICA com nega-tudo + regras ativas do banco.
 // Todos os filtros somem quando o processo termina (Ctrl+C, timeout, fechar a janela ou travar).
 
 #include "Commands.h"
 
-#include "fwcommon/BuiltinRules.h"
 #include "fwcommon/Security.h"
+#include "fwcommon/Text.h"
 #include "fwcommon/WfpEngine.h"
 #include "fwcommon/WfpError.h"
 #include "fwcommon/WfpFilters.h"
@@ -42,6 +42,7 @@ struct Options {
     bool dryRun = false;
     bool yes = false;
     DWORD timeoutSeconds = 0;  // 0 = sem limite
+    std::wstring dbPath;       // vazio = banco padrão
 };
 
 bool ParseOptions(int argc, wchar_t* argv[], Options& opt) {
@@ -51,6 +52,8 @@ bool ParseOptions(int argc, wchar_t* argv[], Options& opt) {
             opt.dryRun = true;
         } else if (arg == L"--yes" || arg == L"-y") {
             opt.yes = true;
+        } else if (arg == L"--db" && i + 1 < argc) {
+            opt.dbPath = argv[++i];
         } else if (arg == L"--timeout" && i + 1 < argc) {
             wchar_t* end = nullptr;
             const unsigned long v = std::wcstoul(argv[++i], &end, 10);
@@ -69,8 +72,8 @@ bool ParseOptions(int argc, wchar_t* argv[], Options& opt) {
 
 bool Confirm() {
     std::wprintf(
-        L"ATENÇÃO: isto bloqueia TODO o tráfego de rede exceto loopback, DHCP, ICMPv6,\n"
-        L"DNS e HTTP/HTTPS, até você encerrar com Ctrl+C. Use em máquina virtual.\n"
+        L"ATENÇÃO: isto bloqueia TODO o tráfego de rede exceto o que as regras ativas\n"
+        L"liberam, até você encerrar com Ctrl+C. Use em máquina virtual.\n"
         L"Conexões remotas para esta máquina (RDP, SSH) serão bloqueadas.\n"
         L"Continuar? [s/N] ");
     std::fflush(stdout);
@@ -89,18 +92,39 @@ int TestRun(int argc, wchar_t* argv[]) {
         return 1;
     }
 
-    // Monta e valida todos os filtros antes de tocar na WFP.
-    std::vector<fw::FilterSpec> specs;
+    auto db = OpenDatabase(opt.dbPath);
+    if (!db) {
+        return 1;
+    }
+    std::vector<fw::Rule> rules;
     try {
-        specs = fw::BuildBlockAllFilters();
-        for (const fw::Rule& rule : fw::M1FixedRules()) {
-            for (fw::FilterSpec& spec : fw::BuildRuleFilters(rule)) {
+        rules = db->LoadRules(true);
+    } catch (const fw::DatabaseError& e) {
+        std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
+        return 1;
+    }
+
+    // Monta e valida todos os filtros antes de tocar na WFP.
+    std::vector<fw::FilterSpec> specs = fw::BuildBlockAllFilters();
+    std::vector<std::wstring> warnings;
+    for (const fw::Rule& rule : rules) {
+        try {
+            for (fw::FilterSpec& spec : fw::BuildRuleFilters(rule, warnings)) {
                 specs.push_back(std::move(spec));
             }
+        } catch (const std::invalid_argument& e) {
+            std::fwprintf(stderr, L"fw: regra %lld \"%s\" inválida: %s\n",
+                          static_cast<long long>(rule.id), rule.name.c_str(),
+                          fw::FromUtf8(e.what()).c_str());
+            return 1;
         }
-    } catch (const std::invalid_argument& e) {
-        std::fwprintf(stderr, L"fw: regra inválida: %S\n", e.what());
-        return 1;
+    }
+    std::wprintf(L"%zu regras ativas.\n", rules.size());
+    for (const std::wstring& w : warnings) {
+        std::wprintf(L"aviso: %s\n", w.c_str());
+    }
+    if (!warnings.empty()) {
+        std::wprintf(L"\n");
     }
 
     if (opt.dryRun) {
