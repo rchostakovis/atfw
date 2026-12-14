@@ -41,23 +41,28 @@ void PrintUsage() {
     std::wprintf(
         L"Uso: fw <comando>\n"
         L"\n"
-        L"Comandos:\n"
-        L"  list [--all]\n"
-        L"              lista as regras ativas (ou todas)\n"
+        L"Comandos (falam com o serviço FwService):\n"
+        L"  status                    estado do serviço, regras ativas e filtros\n"
+        L"  list [--all]              lista as regras ativas (ou todas)\n"
+        L"  enable <id|nome>          ativa uma regra            (*)\n"
+        L"  disable <id|nome>         desativa uma regra         (*)\n"
+        L"  allow <programa> <protocolo> <portas> [--in] [--remote <ips>] [--name <nome>]\n"
+        L"                            cria e ativa uma regra     (*)\n"
+        L"                            programa: caminho do .exe, svc:<serviço>, system ou any\n"
+        L"  delete <id|nome>          exclui uma regra criada pelo usuário (*)\n"
         L"  events [--last N] [--follow]\n"
-        L"              mostra os últimos N bloqueios (padrão 50); --follow acompanha os novos\n"
-        L"  test-run [--dry-run] [--timeout <s>] [--yes]\n"
-        L"              aplica nega-tudo + regras ativas numa sessão DINÂMICA e mantém\n"
-        L"              até Ctrl+C (ou o timeout); ao sair, todos os filtros são removidos.\n"
-        L"              mostra e grava os bloqueios enquanto está ativo.\n"
-        L"              --dry-run só lista os filtros, sem tocar na WFP.\n"
-        L"              Exige administrador. Use em máquina virtual.\n"
+        L"                            últimos N bloqueios (padrão 50); --follow acompanha\n"
         L"\n"
-        L"  Opção comum: --db <arquivo> usa outro banco (padrão: %%ProgramData%%\\Firewall\\firewall.db,\n"
-        L"              que exige administrador).\n"
+        L"  (*) exige um prompt de administrador (elevado).\n"
+        L"  list e events aceitam --db <arquivo> para ler um banco diretamente, sem o serviço.\n"
         L"\n"
-        L"  version     mostra a versão do programa e das bibliotecas\n"
-        L"  help        mostra esta ajuda\n");
+        L"Teste (sem o serviço; exige administrador; use em máquina virtual):\n"
+        L"  test-run [--dry-run] [--timeout <s>] [--yes] [--db <arquivo>]\n"
+        L"                            aplica nega-tudo + regras ativas numa sessão DINÂMICA,\n"
+        L"                            mostra os bloqueios e remove tudo ao sair (Ctrl+C).\n"
+        L"\n"
+        L"  version                   versão do programa e das bibliotecas\n"
+        L"  help                      esta ajuda\n");
 }
 
 }  // namespace
@@ -77,8 +82,20 @@ int wmain(int argc, wchar_t* argv[]) {
                      fw::DependencyVersions().c_str());
         return 0;
     }
+    if (cmd == L"status") {
+        return fwcli::Status(argc, argv);
+    }
     if (cmd == L"list") {
         return fwcli::List(argc, argv);
+    }
+    if (cmd == L"enable" || cmd == L"disable") {
+        return fwcli::Enable(argc, argv, cmd == L"enable");
+    }
+    if (cmd == L"allow") {
+        return fwcli::Allow(argc, argv);
+    }
+    if (cmd == L"delete") {
+        return fwcli::Delete(argc, argv);
     }
     if (cmd == L"events") {
         return fwcli::Events(argc, argv);

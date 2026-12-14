@@ -283,24 +283,25 @@ void Database::Migrate() {
 }
 
 void Database::Seed() {
-    Exec("BEGIN IMMEDIATE;");
-    try {
+    InTransaction([this] {
         for (const Rule& rule : DefaultRules()) {
             InsertRule(rule);
         }
-        Exec("COMMIT;");
-    } catch (...) {
-        sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
-        throw;
-    }
+    });
 }
 
 std::int64_t Database::InsertRule(const Rule& rule) {
+    // id > 0: regrava com o mesmo id (ex.: desfazer uma exclusão); 0: o banco escolhe.
     Statement s(db_, R"sql(
         INSERT INTO rules(builtin_key, name, description, category, direction, protocol,
                           remote_ports, local_ports, remote_addresses, icmp_types,
-                          loopback_only, enabled, builtin)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13))sql");
+                          loopback_only, enabled, builtin, id)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14))sql");
+    if (rule.id > 0) {
+        s.Bind(14, rule.id);
+    } else {
+        s.BindNull(14);
+    }
     if (rule.builtinKey.empty()) {
         s.BindNull(1);
     } else {
@@ -320,33 +321,108 @@ std::int64_t Database::InsertRule(const Rule& rule) {
         .Bind(13, std::int64_t{rule.builtin});
     s.Step();
     const std::int64_t id = sqlite3_last_insert_rowid(db_);
+    InsertPrograms(id, rule.programs);
+    return id;
+}
 
-    for (const Program& p : rule.programs) {
+void Database::InsertPrograms(std::int64_t ruleId, const std::vector<Program>& programs) {
+    for (const Program& p : programs) {
         Statement ps(db_,
                      "INSERT INTO rule_programs(rule_id, kind, path, service_name, signer) "
                      "VALUES (?1, ?2, ?3, ?4, ?5)");
-        ps.Bind(1, id)
+        ps.Bind(1, ruleId)
             .Bind(2, std::wstring(ToText(p.kind)))
             .Bind(3, p.path)
             .Bind(4, p.serviceName)
             .Bind(5, p.signer);
         ps.Step();
     }
-    return id;
+}
+
+std::optional<Rule> Database::GetRule(std::int64_t id) const {
+    auto rules = QueryRules("id = ?1", id);
+    if (rules.empty()) {
+        return std::nullopt;
+    }
+    return std::move(rules.front());
+}
+
+bool Database::SetRuleEnabled(std::int64_t id, bool enabled) {
+    Statement s(db_,
+                "UPDATE rules SET enabled = ?2, "
+                "updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?1");
+    s.Bind(1, id).Bind(2, std::int64_t{enabled}).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+bool Database::UpdateRule(const Rule& rule) {
+    Statement s(db_, R"sql(
+        UPDATE rules SET name = ?2, description = ?3, direction = ?4, protocol = ?5,
+                         remote_ports = ?6, local_ports = ?7, remote_addresses = ?8,
+                         icmp_types = ?9, loopback_only = ?10, enabled = ?11,
+                         updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+        WHERE id = ?1)sql");
+    s.Bind(1, rule.id)
+        .Bind(2, rule.name)
+        .Bind(3, rule.description)
+        .Bind(4, std::wstring(ToText(rule.direction)))
+        .Bind(5, std::wstring(ToText(rule.protocol)))
+        .Bind(6, FormatPortList(rule.remotePorts))
+        .Bind(7, FormatPortList(rule.localPorts))
+        .Bind(8, FormatAddressList(rule.remoteAddresses))
+        .Bind(9, FormatPortList(rule.icmpTypes))
+        .Bind(10, std::int64_t{rule.loopbackOnly})
+        .Bind(11, std::int64_t{rule.enabled});
+    s.Step();
+    if (sqlite3_changes(db_) == 0) {
+        return false;
+    }
+    Statement del(db_, "DELETE FROM rule_programs WHERE rule_id = ?1");
+    del.Bind(1, rule.id).Step();
+    InsertPrograms(rule.id, rule.programs);
+    return true;
+}
+
+bool Database::DeleteRule(std::int64_t id) {
+    Statement s(db_, "DELETE FROM rules WHERE id = ?1");
+    s.Bind(1, id).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+void Database::InTransaction(const std::function<void()>& body) {
+    Exec("BEGIN IMMEDIATE;");
+    try {
+        body();
+        Exec("COMMIT;");
+    } catch (...) {
+        sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+        throw;
+    }
+}
+
+std::int64_t Database::CountEvents() const {
+    Statement s(db_, "SELECT count(*) FROM events");
+    s.Step();
+    return s.Int(0);
 }
 
 std::vector<Rule> Database::LoadRules(bool enabledOnly) const {
+    return QueryRules(enabledOnly ? "enabled = 1 AND ?1 = ?1" : "?1 = ?1", 0);
+}
+
+std::vector<Rule> Database::QueryRules(const char* where, std::int64_t arg) const {
     std::vector<Rule> rules;
     {
-        Statement s(db_, R"sql(
+        const std::string sql = std::string(R"sql(
             SELECT id, coalesce(builtin_key, ''), name, description, category, direction, protocol,
                    remote_ports, local_ports, remote_addresses, icmp_types,
                    loopback_only, enabled, builtin, created_at, updated_at
             FROM rules
-            WHERE ?1 = 0 OR enabled = 1
+            WHERE )sql") + where + R"sql(
             ORDER BY CASE category WHEN 'system' THEN 0 WHEN 'default' THEN 1
-                                   WHEN 'catalog' THEN 2 ELSE 3 END, id)sql");
-        s.Bind(1, std::int64_t{enabledOnly});
+                                   WHEN 'catalog' THEN 2 ELSE 3 END, id)sql";
+        Statement s(db_, sql.c_str());
+        s.Bind(1, arg);
         while (s.Step()) {
             Rule r;
             r.id = s.Int(0);

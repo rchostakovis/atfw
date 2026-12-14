@@ -5,6 +5,8 @@
 #include "fwcommon/Rule.h"
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -42,8 +44,24 @@ public:
     // Regras com seus programas, ordenadas por categoria e id.
     std::vector<Rule> LoadRules(bool enabledOnly) const;
 
-    // Grava uma regra nova (com programas) e retorna o id.
+    // Grava uma regra nova (com programas) e retorna o id. Se rule.id > 0, usa esse id.
     std::int64_t InsertRule(const Rule& rule);
+
+    std::optional<Rule> GetRule(std::int64_t id) const;
+
+    // Liga/desliga uma regra. Retorna false se ela não existir.
+    bool SetRuleEnabled(std::int64_t id, bool enabled);
+
+    // Atualiza os campos editáveis e substitui os programas. Mantém id, builtin, builtin_key,
+    // categoria e created_at. Retorna false se a regra não existir.
+    bool UpdateRule(const Rule& rule);
+
+    // Apaga uma regra (e seus programas). Retorna false se ela não existir.
+    // Não verifica `builtin`: quem chama decide (regras do produto só podem ser desativadas).
+    bool DeleteRule(std::int64_t id);
+
+    // Executa `body` numa transação (BEGIN IMMEDIATE / COMMIT; ROLLBACK se lançar).
+    void InTransaction(const std::function<void()>& body);
 
     // Grava um bloqueio e retorna o id. A cada tantas gravações, apaga os mais antigos
     // além de kMaxEvents.
@@ -55,6 +73,8 @@ public:
     // Bloqueios com id > afterId, em ordem cronológica (para --follow).
     std::vector<BlockEvent> LoadEventsAfter(std::int64_t afterId, int limit) const;
 
+    std::int64_t CountEvents() const;
+
     int SchemaVersion() const;
     bool WasCreated() const noexcept { return created_; }
 
@@ -65,6 +85,8 @@ private:
     void Migrate();
     void Seed();
 
+    std::vector<Rule> QueryRules(const char* where, std::int64_t arg) const;
+    void InsertPrograms(std::int64_t ruleId, const std::vector<Program>& programs);
     std::vector<BlockEvent> QueryEvents(const char* sql, std::int64_t arg, int limit) const;
 
     sqlite3* db_ = nullptr;

@@ -3,9 +3,8 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M3 — rules in SQLite, per-program and per-service rules,
-> logging of blocked connections).
-> Filtering is only available through the `fw test-run` test mode.
+> **Status:** early development (milestone M4 — Windows service, named pipe and CLI).
+> Filters are still *dynamic*: protection starts when the service starts and stops when it stops.
 
 ## What it does
 
@@ -65,7 +64,25 @@ Open `Firewall.slnx` in Visual Studio, or from a Developer Command Prompt:
 msbuild Firewall.slnx -restore -p:Configuration=Debug -p:Platform=x64
 ```
 
-The C++ binaries (`fw.exe`, `FwService.exe`) end up in `bin\x64\<Configuration>\`.
+The C++ binaries (`fw.exe`, `FwService.exe`) end up in `bin\x64\<Configuration>\`. They link the C runtime
+statically and only depend on Windows DLLs.
+
+## Usage (in a VM!)
+
+From an elevated prompt ("Run as administrator"):
+
+```
+FwService.exe install          install and start the service (automatic start)
+fw status                      service state, active rules, filters
+fw list --all                  all rules
+fw allow C:\path\app.exe tcp 443
+fw enable "Ping (IPv4)"
+fw events --follow             watch blocked connections
+sc stop FwService              stop filtering
+FwService.exe uninstall        remove the service
+```
+
+Reading (`status`, `list`, `events`) works from a normal prompt; changes require an elevated one.
 
 ## ⚠️ Safety
 

@@ -1,25 +1,40 @@
 #pragma once
 
+#include "fwcommon/BlockEvent.h"
 #include "fwcommon/Database.h"
+#include "fwcommon/PipeClient.h"
+#include "fwcommon/Protocol.h"
+#include "fwcommon/Rule.h"
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace fwcli {
 
-// fw test-run [--db <arquivo>] [--dry-run] [--timeout <segundos>] [--yes]
+// --- Comandos (argv[1] é o nome do comando) ---
+int Status(int argc, wchar_t* argv[]);
+int List(int argc, wchar_t* argv[]);
+int Enable(int argc, wchar_t* argv[], bool enabled);
+int Allow(int argc, wchar_t* argv[]);
+int Delete(int argc, wchar_t* argv[]);
+int Events(int argc, wchar_t* argv[]);
 int TestRun(int argc, wchar_t* argv[]);
 
-// fw list [--all] [--db <arquivo>]
-int List(int argc, wchar_t* argv[]);
+// --- Auxiliares ---
 
-// fw events [--last N] [--follow] [--db <arquivo>]
-int Events(int argc, wchar_t* argv[]);
-
-// Uma linha de texto para um bloqueio (hora local, direção, protocolo, destino, programa).
-std::wstring FormatEvent(const fw::BlockEvent& event);
-
-// Abre o banco (o padrão, ou `path` se não vazio) e imprime o erro se falhar.
+// Abre o banco local (o padrão, ou `path` se não vazio) e imprime o erro se falhar.
 std::optional<fw::Database> OpenDatabase(const std::wstring& path);
+
+// Envia um pedido ao serviço. Em erro, imprime a mensagem (com dica) e devolve nullopt.
+std::optional<fw::Json> CallService(fw::PipeClient& client, const std::string& cmd,
+                                    const fw::Json& args = fw::Json::object());
+
+// Código de saída para o último erro de CallService: 1 genérico, 2 sem permissão, 3 sem serviço.
+int LastServiceExitCode();
+
+void PrintRules(const std::vector<fw::Rule>& rules, bool all);
+std::wstring FormatEvent(const fw::BlockEvent& event);
+void PrintWarnings(const fw::Json& result);
 
 }  // namespace fwcli

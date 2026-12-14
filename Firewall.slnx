@@ -9,6 +9,7 @@
     <File Path="docs/TESTE-M1.md" />
     <File Path="docs/TESTE-M2.md" />
     <File Path="docs/TESTE-M3.md" />
+    <File Path="docs/TESTE-M4.md" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />

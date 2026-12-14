@@ -1,0 +1,185 @@
+#include "fwcommon/Protocol.h"
+
+#include "fwcommon/RuleText.h"
+#include "fwcommon/Text.h"
+
+#include <windows.h>
+
+#include <stdexcept>
+
+namespace fw {
+
+namespace {
+
+std::string U8(const std::wstring& s) { return ToUtf8(s); }
+
+std::wstring Str(const Json& j, const char* key, bool required = false) {
+    const auto it = j.find(key);
+    if (it == j.end() || it->is_null()) {
+        if (required) {
+            throw std::invalid_argument(std::string("campo obrigatório ausente: ") + key);
+        }
+        return {};
+    }
+    if (!it->is_string()) {
+        throw std::invalid_argument(std::string("campo deve ser texto: ") + key);
+    }
+    return FromUtf8(it->get<std::string>());
+}
+
+bool Bool(const Json& j, const char* key, bool fallback) {
+    const auto it = j.find(key);
+    if (it == j.end() || it->is_null()) {
+        return fallback;
+    }
+    if (!it->is_boolean()) {
+        throw std::invalid_argument(std::string("campo deve ser booleano: ") + key);
+    }
+    return it->get<bool>();
+}
+
+std::int64_t Int(const Json& j, const char* key, std::int64_t fallback) {
+    const auto it = j.find(key);
+    if (it == j.end() || it->is_null()) {
+        return fallback;
+    }
+    if (!it->is_number_integer()) {
+        throw std::invalid_argument(std::string("campo deve ser inteiro: ") + key);
+    }
+    return it->get<std::int64_t>();
+}
+
+}  // namespace
+
+std::wstring PipeName() {
+    wchar_t buffer[256] = {};
+    const DWORD n = GetEnvironmentVariableW(L"ATFW_PIPE", buffer, 256);
+    if (n > 0 && n < 256) {
+        return buffer;
+    }
+    return L"\\\\.\\pipe\\FwService";
+}
+
+bool IsMutatingCommand(const std::string& cmd) {
+    return cmd == "setRuleEnabled" || cmd == "addRule" || cmd == "updateRule" ||
+           cmd == "deleteRule" || cmd == "detectPrograms";
+}
+
+Json ToJson(const Rule& r) {
+    Json programs = Json::array();
+    for (const Program& p : r.programs) {
+        programs.push_back({{"kind", U8(ToText(p.kind))},
+                            {"path", U8(p.path)},
+                            {"serviceName", U8(p.serviceName)},
+                            {"signer", U8(p.signer)}});
+    }
+    return {
+        {"id", r.id},
+        {"builtinKey", U8(r.builtinKey)},
+        {"name", U8(r.name)},
+        {"description", U8(r.description)},
+        {"category", U8(ToText(r.category))},
+        {"direction", U8(ToText(r.direction))},
+        {"programs", programs},
+        {"protocol", U8(ToText(r.protocol))},
+        {"remotePorts", U8(FormatPortList(r.remotePorts))},
+        {"localPorts", U8(FormatPortList(r.localPorts))},
+        {"remoteAddresses", U8(FormatAddressList(r.remoteAddresses))},
+        {"icmpTypes", U8(FormatPortList(r.icmpTypes))},
+        {"loopbackOnly", r.loopbackOnly},
+        {"enabled", r.enabled},
+        {"builtin", r.builtin},
+        {"createdAt", U8(r.createdAt)},
+        {"updatedAt", U8(r.updatedAt)},
+    };
+}
+
+Rule RuleFromJson(const Json& j) {
+    if (!j.is_object()) {
+        throw std::invalid_argument("regra deve ser um objeto JSON");
+    }
+    Rule r;
+    r.id = Int(j, "id", 0);
+    r.builtinKey = Str(j, "builtinKey");
+    r.name = Str(j, "name", true);
+    r.description = Str(j, "description");
+    const std::wstring category = Str(j, "category");
+    r.category = category.empty() ? Category::User : ParseCategory(category);
+    r.direction = ParseDirection(Str(j, "direction", true));
+    r.protocol = ParseProtocol(Str(j, "protocol", true));
+    r.remotePorts = ParsePortList(Str(j, "remotePorts"));
+    r.localPorts = ParsePortList(Str(j, "localPorts"));
+    r.remoteAddresses = ParseAddressList(Str(j, "remoteAddresses"));
+    r.icmpTypes = ParsePortList(Str(j, "icmpTypes"));
+    r.loopbackOnly = Bool(j, "loopbackOnly", false);
+    r.enabled = Bool(j, "enabled", false);
+    r.builtin = Bool(j, "builtin", false);
+    r.createdAt = Str(j, "createdAt");
+    r.updatedAt = Str(j, "updatedAt");
+
+    const auto programs = j.find("programs");
+    if (programs != j.end() && !programs->is_null()) {
+        if (!programs->is_array()) {
+            throw std::invalid_argument("programs deve ser uma lista");
+        }
+        for (const Json& pj : *programs) {
+            if (!pj.is_object()) {
+                throw std::invalid_argument("programa deve ser um objeto JSON");
+            }
+            Program p;
+            p.kind = ParseProgramKind(Str(pj, "kind", true));
+            p.path = Str(pj, "path");
+            p.serviceName = Str(pj, "serviceName");
+            p.signer = Str(pj, "signer");
+            if (p.kind == ProgramKind::Path && p.path.empty()) {
+                throw std::invalid_argument("programa do tipo path sem caminho");
+            }
+            if (p.kind == ProgramKind::Service && p.serviceName.empty()) {
+                throw std::invalid_argument("programa do tipo service sem nome de serviço");
+            }
+            r.programs.push_back(std::move(p));
+        }
+    }
+    if (r.name.empty()) {
+        throw std::invalid_argument("a regra precisa de um nome");
+    }
+    return r;
+}
+
+Json ToJson(const BlockEvent& e) {
+    return {
+        {"id", e.id},
+        {"time", U8(e.time)},
+        {"direction", U8(ToText(e.direction))},
+        {"appPath", U8(e.appPath)},
+        {"protocol", e.protocol},
+        {"localAddress", U8(e.localAddress)},
+        {"localPort", e.localPort},
+        {"remoteAddress", U8(e.remoteAddress)},
+        {"remotePort", e.remotePort},
+        {"layer", U8(e.layer)},
+        {"filterId", e.filterId},
+    };
+}
+
+BlockEvent EventFromJson(const Json& j) {
+    if (!j.is_object()) {
+        throw std::invalid_argument("evento deve ser um objeto JSON");
+    }
+    BlockEvent e;
+    e.id = Int(j, "id", 0);
+    e.time = Str(j, "time");
+    e.direction = ParseDirection(Str(j, "direction", true));
+    e.appPath = Str(j, "appPath");
+    e.protocol = static_cast<std::uint8_t>(Int(j, "protocol", 0));
+    e.localAddress = Str(j, "localAddress");
+    e.localPort = static_cast<std::uint16_t>(Int(j, "localPort", 0));
+    e.remoteAddress = Str(j, "remoteAddress");
+    e.remotePort = static_cast<std::uint16_t>(Int(j, "remotePort", 0));
+    e.layer = Str(j, "layer");
+    const auto it = j.find("filterId");
+    e.filterId = (it != j.end() && it->is_number_unsigned()) ? it->get<std::uint64_t>() : 0;
+    return e;
+}
+
+}  // namespace fw

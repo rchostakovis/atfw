@@ -271,8 +271,8 @@ int TestRun(int argc, wchar_t* argv[]) {
         std::fwprintf(stderr, L"fw: %s\n", e.Describe().c_str());
         if (e.Code() == static_cast<DWORD>(FWP_E_ALREADY_EXISTS)) {
             std::fwprintf(stderr,
-                          L"fw: provider/sublayer já existem — outro `fw test-run` (ou o serviço) "
-                          L"está rodando?\n");
+                          L"fw: provider/sublayer já existem: o serviço FwService (ou outro "
+                          L"`fw test-run`) está rodando. Pare-o antes: sc stop FwService\n");
         }
         result = 1;
     }

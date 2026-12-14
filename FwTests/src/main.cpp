@@ -2,10 +2,13 @@
 // parse/format de regras, tradução regra -> filtros e banco SQLite.
 // Uso: FwTests.exe   (código de saída 0 = tudo passou)
 
+#include "FirewallCore.h"
+
 #include "fwcommon/Console.h"
 #include "fwcommon/Database.h"
 #include "fwcommon/DefaultRules.h"
 #include "fwcommon/NetEvents.h"
+#include "fwcommon/Protocol.h"
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Text.h"
 #include "fwcommon/WfpFilters.h"
@@ -332,6 +335,126 @@ void TestEventHelpers() {
     CHECK(mapper.ToDosPath(L"\\device\\naoexiste\\x.exe") == L"\\device\\naoexiste\\x.exe");
 }
 
+std::string ErrorCode(const std::function<void()>& f) {
+    try {
+        f();
+    } catch (const fwsvc::RequestError& e) {
+        return e.Code();
+    }
+    return "ok";
+}
+
+void TestProtocolJson() {
+    fw::Rule r;
+    r.id = 7;
+    r.name = L"Ação — teste";
+    r.category = fw::Category::User;
+    r.direction = fw::Direction::Both;
+    r.protocol = fw::Protocol::TcpUdp;
+    r.remotePorts = fw::ParsePortList(L"53, 1000-2000");
+    r.remoteAddresses = fw::ParseAddressList(L"10.0.0.0/8, ::1");
+    r.programs = {fw::Program::FromPath(L"C:\\x.exe"), fw::Program::FromService(L"Dnscache")};
+    r.enabled = true;
+    const fw::Rule back = fw::RuleFromJson(fw::Json::parse(fw::ToJson(r).dump()));
+    CHECK(back.id == 7 && back.name == r.name && back.direction == r.direction);
+    CHECK(back.remotePorts == r.remotePorts && back.remoteAddresses == r.remoteAddresses);
+    CHECK(back.programs.size() == 2 && back.programs[1].serviceName == L"Dnscache");
+    CHECK(back.enabled);
+
+    CHECK(Throws([] { fw::RuleFromJson(fw::Json::parse(R"({"direction":"out","protocol":"tcp"})")); }));
+    CHECK(Throws([] { fw::RuleFromJson(fw::Json::parse(R"({"name":"x","direction":"up","protocol":"tcp"})")); }));
+    CHECK(Throws([] {
+        fw::RuleFromJson(fw::Json::parse(
+            R"({"name":"x","direction":"out","protocol":"tcp","programs":[{"kind":"path"}]})"));
+    }));
+
+    fw::BlockEvent e;
+    e.id = 3;
+    e.direction = fw::Direction::In;
+    e.appPath = L"C:\\a.exe";
+    e.protocol = 17;
+    e.remoteAddress = L"1.2.3.4";
+    e.remotePort = 53;
+    e.filterId = 99;
+    const fw::BlockEvent eb = fw::EventFromJson(fw::Json::parse(fw::ToJson(e).dump()));
+    CHECK(eb.id == 3 && eb.direction == fw::Direction::In && eb.appPath == e.appPath);
+    CHECK(eb.protocol == 17 && eb.remotePort == 53 && eb.filterId == 99);
+
+    CHECK(fw::IsMutatingCommand("addRule") && !fw::IsMutatingCommand("listRules"));
+}
+
+void TestCore() {
+    fwsvc::FirewallCore core({TempDbPath(L"core"), false});
+    core.Start();
+    using fw::Json;
+
+    const Json status = core.Handle("status", Json::object(), false);
+    CHECK(status["rulesTotal"] == 17 && status["rulesEnabled"] == 10 && status["wfp"] == false);
+
+    // Leitura liberada; alteração exige administrador elevado.
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 17);
+    CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, false); }) ==
+          "forbidden");
+    CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, false); }) == "forbidden");
+
+    // Ativar regra do catálogo.
+    Json r = core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, true);
+    CHECK(r["rule"]["enabled"] == true);
+    CHECK(core.Handle("listRules", Json::object(), false).size() == 11);
+    CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 999}, {"enabled", true}}, true); }) ==
+          "not_found");
+    CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 11}}, true); }) == "invalid");
+
+    // Criar regra do usuário (categoria e builtin forçados).
+    fw::Rule rule;
+    rule.name = L"curl HTTPS";
+    rule.category = fw::Category::System;
+    rule.builtin = true;
+    rule.direction = fw::Direction::Out;
+    rule.protocol = fw::Protocol::Tcp;
+    rule.remotePorts = {fw::PortRange::Single(443)};
+    rule.programs = {fw::Program::FromPath(L"%SystemRoot%\\System32\\curl.exe")};
+    rule.enabled = true;
+    r = core.Handle("addRule", {{"rule", fw::ToJson(rule)}}, true);
+    const std::int64_t id = r["rule"]["id"].get<std::int64_t>();
+    CHECK(id == 18);
+    CHECK(r["rule"]["category"] == "user" && r["rule"]["builtin"] == false);
+    CHECK(r["warnings"].empty());
+
+    // Programa inexistente: aceito, com aviso.
+    fw::Rule ghost = rule;
+    ghost.name = L"fantasma";
+    ghost.programs = {fw::Program::FromPath(L"C:\\nao\\existe.exe")};
+    r = core.Handle("addRule", {{"rule", fw::ToJson(ghost)}}, true);
+    CHECK(r["warnings"].size() == 2);
+    const std::int64_t ghostId = r["rule"]["id"].get<std::int64_t>();
+
+    // Regra inconsistente: recusada, nada gravado.
+    fw::Rule bad = rule;
+    bad.protocol = fw::Protocol::Icmp;
+    CHECK(ErrorCode([&] { core.Handle("addRule", {{"rule", fw::ToJson(bad)}}, true); }) == "invalid");
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 19);
+
+    // Alterar.
+    rule.id = id;
+    rule.remotePorts = fw::ParsePortList(L"443, 8443");
+    r = core.Handle("updateRule", {{"rule", fw::ToJson(rule)}}, true);
+    CHECK(r["rule"]["remotePorts"] == "443, 8443");
+    CHECK(r["rule"]["category"] == "user");
+
+    // Excluir: regra do produto não; do usuário sim.
+    CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, true); }) == "invalid");
+    CHECK(core.Handle("deleteRule", {{"id", id}}, true)["deleted"] == id);
+    CHECK(core.Handle("deleteRule", {{"id", ghostId}}, true)["deleted"] == ghostId);
+    CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", id}}, true); }) == "not_found");
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 17);
+
+    CHECK(core.Handle("listEvents", {{"last", 10}}, false).empty());
+    CHECK(ErrorCode([&] { core.Handle("listEvents", {{"last", -1}}, false); }) == "invalid");
+    CHECK(ErrorCode([&] { core.Handle("naoExiste", Json::object(), false); }) == "invalid");
+    core.Stop();
+}
+
 }  // namespace
 
 int wmain() {
@@ -347,6 +470,8 @@ int wmain() {
         {L"banco SQLite", TestDatabase},
         {L"bloqueios no banco", TestEvents},
         {L"bloqueios: auxiliares", TestEventHelpers},
+        {L"protocolo JSON", TestProtocolJson},
+        {L"núcleo do serviço (sem WFP)", TestCore},
     };
 
     for (const TestCase& t : tests) {

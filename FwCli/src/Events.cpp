@@ -1,8 +1,9 @@
 // fw events [--last N] [--follow] (SPEC 9.1) e formatação de bloqueios.
-// Até a M4 lê o banco diretamente; depois, via serviço.
+// Via serviço; com --db, lê o banco diretamente.
 
 #include "Commands.h"
 
+#include "fwcommon/Protocol.h"
 #include "fwcommon/Text.h"
 
 #include <windows.h>
@@ -24,6 +25,44 @@ std::wstring Endpoint(const std::wstring& address, std::uint16_t port, std::uint
         return host;  // ICMP não tem porta
     }
     return host + L":" + std::to_wstring(port);
+}
+
+int EventsFromDatabase(const std::wstring& dbPath, int last, bool follow) {
+    auto db = OpenDatabase(dbPath);
+    if (!db) {
+        return 1;
+    }
+    try {
+        std::int64_t lastId = 0;
+        const auto recent = db->LoadRecentEvents(last);
+        for (const auto& e : recent) {
+            std::wprintf(L"%s\n", FormatEvent(e).c_str());
+            lastId = e.id;
+        }
+        if (recent.empty() && !follow) {
+            std::wprintf(L"Nenhum bloqueio registrado.\n");
+        }
+        if (!follow) {
+            return 0;
+        }
+        if (lastId == 0) {
+            const auto tail = db->LoadRecentEvents(1);
+            lastId = tail.empty() ? 0 : tail.back().id;
+        }
+        std::wprintf(L"-- acompanhando novos bloqueios (Ctrl+C para sair) --\n");
+        std::fflush(stdout);
+        for (;;) {
+            Sleep(1000);
+            for (const auto& e : db->LoadEventsAfter(lastId, 1000)) {
+                std::wprintf(L"%s\n", FormatEvent(e).c_str());
+                lastId = e.id;
+            }
+            std::fflush(stdout);
+        }
+    } catch (const fw::DatabaseError& e) {
+        std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
+        return 1;
+    }
 }
 
 }  // namespace
@@ -72,41 +111,47 @@ int Events(int argc, wchar_t* argv[]) {
         }
     }
 
-    auto db = OpenDatabase(dbPath);
-    if (!db) {
-        return 1;
+    if (!dbPath.empty()) {
+        return EventsFromDatabase(dbPath, last, follow);
     }
 
+    fw::PipeClient client;
+    const auto recent = CallService(client, "listEvents", {{"last", last}});
+    if (!recent) {
+        return LastServiceExitCode();
+    }
     try {
-        std::int64_t lastId = 0;
-        const auto recent = db->LoadRecentEvents(last);
-        for (const auto& e : recent) {
-            std::wprintf(L"%s\n", FormatEvent(e).c_str());
-            lastId = e.id;
+        for (const auto& j : *recent) {
+            std::wprintf(L"%s\n", FormatEvent(fw::EventFromJson(j)).c_str());
         }
-        if (recent.empty() && !follow) {
+        if (recent->empty() && !follow) {
             std::wprintf(L"Nenhum bloqueio registrado.\n");
         }
         if (!follow) {
             return 0;
         }
-        if (lastId == 0) {
-            // Sem histórico exibido: começa do fim, para mostrar só os novos.
-            const auto tail = db->LoadRecentEvents(1);
-            lastId = tail.empty() ? 0 : tail.back().id;
+        if (!CallService(client, "subscribeEvents")) {
+            return LastServiceExitCode();
         }
         std::wprintf(L"-- acompanhando novos bloqueios (Ctrl+C para sair) --\n");
         std::fflush(stdout);
-        for (;;) {
-            Sleep(1000);
-            for (const auto& e : db->LoadEventsAfter(lastId, 1000)) {
-                std::wprintf(L"%s\n", FormatEvent(e).c_str());
-                lastId = e.id;
+        while (auto message = client.ReadMessage()) {
+            if (message->contains("event")) {
+                std::wprintf(L"%s\n", FormatEvent(fw::EventFromJson((*message)["event"])).c_str());
+            } else if (message->contains("dropped")) {
+                std::wprintf(L"-- %lld bloqueios não exibidos (excesso) --\n",
+                             static_cast<long long>(message->value("dropped", 0)));
             }
             std::fflush(stdout);
         }
-    } catch (const fw::DatabaseError& e) {
+        std::fwprintf(stderr, L"fw: o serviço encerrou a conexão\n");
+        return 1;
+    } catch (const fw::ServiceError& e) {
         std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
+        return 1;
+    } catch (const std::invalid_argument& e) {
+        std::fwprintf(stderr, L"fw: resposta inválida do serviço: %s\n",
+                      fw::FromUtf8(e.what()).c_str());
         return 1;
     }
 }

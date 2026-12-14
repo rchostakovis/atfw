@@ -1,0 +1,99 @@
+#pragma once
+// Núcleo do serviço: dono do banco e dos filtros WFP (SPEC 4, 13.5). Thread-safe.
+
+#include "fwcommon/Database.h"
+#include "fwcommon/NetEvents.h"
+#include "fwcommon/Protocol.h"
+#include "fwcommon/WfpEngine.h"
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace fwsvc {
+
+// Erro de um pedido, devolvido ao cliente como {"ok": false, "code": ..., "error": ...}.
+class RequestError : public std::runtime_error {
+public:
+    RequestError(std::string code, const std::string& message)
+        : std::runtime_error(message), code_(std::move(code)) {}
+    [[nodiscard]] const std::string& Code() const noexcept { return code_; }
+
+private:
+    std::string code_;
+};
+
+class FirewallCore {
+public:
+    struct Options {
+        std::wstring dbPath;  // vazio = banco padrão
+        bool useWfp = true;   // false: só banco e pipe (testes sem administrador)
+    };
+
+    explicit FirewallCore(Options options);
+    ~FirewallCore();
+    FirewallCore(const FirewallCore&) = delete;
+    FirewallCore& operator=(const FirewallCore&) = delete;
+
+    // Abre o banco e a WFP e aplica as regras ativas. Lança em falha.
+    void Start();
+    // Para o monitor e fecha a sessão (até a M7, os filtros somem com ela).
+    void Stop() noexcept;
+
+    // Executa um comando do protocolo. `elevatedAdmin`: o cliente é administrador elevado.
+    // Lança RequestError.
+    fw::Json Handle(const std::string& cmd, const fw::Json& args, bool elevatedAdmin);
+
+    // Assinantes de bloqueios (subscribeEvents). O callback roda na thread de eventos da WFP:
+    // deve ser rápido e não bloquear.
+    using EventSink = std::function<void(const fw::BlockEvent&)>;
+    int Subscribe(EventSink sink);
+    void Unsubscribe(int token);
+
+private:
+    struct Applied {
+        std::vector<std::uint64_t> permitIds;
+        std::vector<std::wstring> warnings;
+        size_t activeRules = 0;
+    };
+
+    // Recalcula os filtros PERMIT a partir do banco e troca os antigos numa transação.
+    // Exige mutex_. Lança WfpError (estado anterior mantido) ou DatabaseError.
+    void ApplyLocked();
+    void OnBlock(const fw::BlockEvent& event);
+
+    fw::Json Status();
+    fw::Json ListRules(const fw::Json& args);
+    fw::Json SetRuleEnabled(const fw::Json& args);
+    fw::Json AddRule(const fw::Json& args);
+    fw::Json UpdateRule(const fw::Json& args);
+    fw::Json DeleteRule(const fw::Json& args);
+    fw::Json ListEvents(const fw::Json& args);
+
+    // Muda o banco com `change` e reaplica os filtros; se a WFP falhar, desfaz a mudança.
+    void ChangeAndApply(const std::function<void()>& change, const std::function<void()>& undo);
+    std::vector<std::wstring> Validate(const fw::Rule& rule);
+    fw::Rule RequireRule(std::int64_t id);
+
+    Options options_;
+    std::mutex mutex_;  // banco + WFP
+    std::optional<fw::Database> db_;
+    fw::WfpEngine engine_;
+    std::unique_ptr<fw::NetEventCollection> collection_;
+    fw::NetEventMonitor monitor_;
+    std::vector<std::uint64_t> blockIds_;
+    Applied applied_;
+    std::wstring startedAt_;
+
+    std::mutex sinksMutex_;
+    std::map<int, EventSink> sinks_;
+    int nextSink_ = 1;
+};
+
+}  // namespace fwsvc

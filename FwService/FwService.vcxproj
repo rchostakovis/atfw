@@ -40,7 +40,15 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\FirewallCore.cpp" />
+    <ClCompile Include="src\Log.cpp" />
     <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\PipeServer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\FirewallCore.h" />
+    <ClInclude Include="src\Log.h" />
+    <ClInclude Include="src\PipeServer.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -1,4 +1,4 @@
-// fw list (SPEC 9.1). Até a M4 lê o banco diretamente; depois, via serviço.
+// fw list (SPEC 9.1): via serviço; com --db, lê o banco diretamente.
 
 #include "Commands.h"
 
@@ -57,34 +57,7 @@ std::optional<fw::Database> OpenDatabase(const std::wstring& path) {
     }
 }
 
-int List(int argc, wchar_t* argv[]) {
-    bool all = false;
-    std::wstring dbPath;
-    for (int i = 2; i < argc; ++i) {
-        const std::wstring_view arg = argv[i];
-        if (arg == L"--all") {
-            all = true;
-        } else if (arg == L"--db" && i + 1 < argc) {
-            dbPath = argv[++i];
-        } else {
-            std::fwprintf(stderr, L"fw: opção desconhecida para list: %s\n", argv[i]);
-            return 1;
-        }
-    }
-
-    auto db = OpenDatabase(dbPath);
-    if (!db) {
-        return 1;
-    }
-
-    std::vector<fw::Rule> rules;
-    try {
-        rules = db->LoadRules(!all);
-    } catch (const fw::DatabaseError& e) {
-        std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
-        return 1;
-    }
-
+void PrintRules(const std::vector<fw::Rule>& rules, bool all) {
     bool first = true;
     fw::Category current{};
     for (const fw::Rule& r : rules) {
@@ -124,6 +97,52 @@ int List(int argc, wchar_t* argv[]) {
     if (rules.empty()) {
         std::wprintf(all ? L"Nenhuma regra.\n" : L"Nenhuma regra ativa (use --all).\n");
     }
+}
+
+int List(int argc, wchar_t* argv[]) {
+    bool all = false;
+    std::wstring dbPath;
+    for (int i = 2; i < argc; ++i) {
+        const std::wstring_view arg = argv[i];
+        if (arg == L"--all") {
+            all = true;
+        } else if (arg == L"--db" && i + 1 < argc) {
+            dbPath = argv[++i];
+        } else {
+            std::fwprintf(stderr, L"fw: opção desconhecida para list: %s\n", argv[i]);
+            return 1;
+        }
+    }
+
+    std::vector<fw::Rule> rules;
+    if (!dbPath.empty()) {
+        auto db = OpenDatabase(dbPath);
+        if (!db) {
+            return 1;
+        }
+        try {
+            rules = db->LoadRules(!all);
+        } catch (const fw::DatabaseError& e) {
+            std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
+            return 1;
+        }
+    } else {
+        fw::PipeClient client;
+        const auto result = CallService(client, "listRules", {{"all", all}});
+        if (!result) {
+            return LastServiceExitCode();
+        }
+        try {
+            for (const auto& j : *result) {
+                rules.push_back(fw::RuleFromJson(j));
+            }
+        } catch (const std::invalid_argument& e) {
+            std::fwprintf(stderr, L"fw: resposta inválida do serviço: %s\n",
+                          fw::FromUtf8(e.what()).c_str());
+            return 1;
+        }
+    }
+    PrintRules(rules, all);
     return 0;
 }
 
