@@ -67,7 +67,7 @@ Princípios:
 
 - **Visual Studio 2026**, uma única solução (`Firewall.slnx`).
 - C++20, x64, Unicode, `/W4`. RAII para handles (engine WFP, pipes, SQLite).
-- C# / .NET (versão LTS atual) para a interface — WPF (ou WinUI 3, **[EM ABERTO]**).
+- C# / .NET (versão LTS atual) para a interface — **WPF** (decidido em 2026-12-13).
 - Dependências C++ via **vcpkg**: `sqlite3`, `nlohmann-json`.
 - Headers WFP do Windows SDK: `fwpmu.h`, `fwpmtypes.h`; link com `fwpuclnt.lib`.
 - WDK somente na fase 2 (verificar versão compatível com o VS 2026).
@@ -228,7 +228,7 @@ Na instalação e sob demanda (`fw detect`), procurar executáveis conhecidos e 
 - Nome: `\\.\pipe\FwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
 - Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `detectPrograms`, `status`.
-- **Autorização [EM ABERTO]** — proposta: leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
+- **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
 
 ---
 
@@ -313,10 +313,10 @@ Telas mínimas da fase 1:
 
 ## 14. Pontos em aberto
 
-- [ ] WPF ou WinUI 3 na interface.
-- [ ] Modelo de autorização do pipe (proposta na seção 8).
+- [x] WPF ou WinUI 3 na interface → **WPF**.
+- [x] Modelo de autorização do pipe → proposta da seção 8 adotada.
 - [ ] Lista final de tipos ICMPv6 e tratamento de DHCP/DHCPv6 (validar em VM).
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
-- [ ] Retenção do log de eventos (dias / tamanho máximo).
+- [ ] Retenção do log de eventos (dias / tamanho máximo). *Provisório: últimos 100.000 eventos.*
 - [ ] Idioma da interface (pt-BR apenas, ou multilíngue).
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.

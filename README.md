@@ -43,7 +43,8 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Phase 1** (current) runs entirely in user mode: static WFP filters plus a log of what was blocked.
 **Phase 2** (future) adds a WFP callout driver that holds unknown connections and asks the user in real time.
 
-The full specification (in Portuguese) is in [docs/SPEC.md](docs/SPEC.md).
+The full specification (in Portuguese) is in [docs/SPEC.md](docs/SPEC.md); progress, decisions and open
+items are in [docs/PROGRESSO.md](docs/PROGRESSO.md).
 
 ## Requirements
 

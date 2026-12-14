@@ -5,6 +5,7 @@
     <Platform Name="x64" />
   </Configurations>
   <Folder Name="/docs/">
+    <File Path="docs/PROGRESSO.md" />
     <File Path="docs/SPEC.md" />
     <File Path="docs/TESTE-M1.md" />
     <File Path="docs/TESTE-M2.md" />
