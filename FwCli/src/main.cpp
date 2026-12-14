@@ -5,10 +5,37 @@
 #include "fwcommon/Console.h"
 #include "fwcommon/Version.h"
 
+#include <windows.h>
+
 #include <cstdio>
 #include <string_view>
 
 namespace {
+
+// Falha interna (ex.: violação de acesso): mostra código e endereço relativo ao executável
+// antes de o processo terminar, para diagnóstico com o .pdb deste build. Os filtros da sessão
+// dinâmica são removidos pela WFP quando o processo termina.
+LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
+    const auto* record = info->ExceptionRecord;
+    const auto base = reinterpret_cast<ULONG_PTR>(GetModuleHandleW(nullptr));
+    const auto address = reinterpret_cast<ULONG_PTR>(record->ExceptionAddress);
+    HMODULE module = nullptr;
+    wchar_t name[MAX_PATH] = L"?";
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(address), &module)) {
+        GetModuleFileNameW(module, name, MAX_PATH);
+    }
+    const auto moduleBase = reinterpret_cast<ULONG_PTR>(module);
+    std::fwprintf(stderr,
+                  L"\nfw: FALHA INTERNA 0x%08lX no endereço %s+0x%llX (fw.exe base %p).\n"
+                  L"fw: o processo vai terminar; os filtros da sessão dinâmica são removidos.\n",
+                  record->ExceptionCode, name,
+                  static_cast<unsigned long long>(address - (moduleBase ? moduleBase : base)),
+                  reinterpret_cast<void*>(base));
+    std::fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 
 void PrintUsage() {
     std::wprintf(
@@ -37,6 +64,7 @@ void PrintUsage() {
 
 int wmain(int argc, wchar_t* argv[]) {
     fw::InitConsoleUtf8();
+    SetUnhandledExceptionFilter(OnCrash);
 
     if (argc < 2) {
         PrintUsage();

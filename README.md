@@ -54,7 +54,7 @@ The full specification (in Portuguese) is in [docs/SPEC.md](docs/SPEC.md).
 - **A git clone of vcpkg.** The copy bundled with Visual Studio will not work, because `vcpkg.json` uses
   `builtin-baseline`. Point `VCPKG_ROOT` at the clone, or put it in `C:\vcpkg`.
 
-The C++ dependencies (`sqlite3`, `nlohmann-json`, triplet `x64-windows-static-md`) are installed automatically
+The C++ dependencies (`sqlite3`, `nlohmann-json`, triplet `x64-windows-static`) are installed automatically
 by MSBuild into `vcpkg_installed\` on the first build.
 
 ## Building
