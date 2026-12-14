@@ -1,6 +1,7 @@
 #pragma once
 // Banco SQLite do firewall (SPEC 6.2): regras, programas das regras, eventos e configurações.
 
+#include "fwcommon/BlockEvent.h"
 #include "fwcommon/Rule.h"
 
 #include <cstdint>
@@ -19,6 +20,9 @@ public:
 };
 
 inline constexpr int kSchemaVersion = 1;
+
+// Retenção do log de bloqueios: mantém só os N mais recentes (SPEC 14: em aberto).
+inline constexpr std::int64_t kMaxEvents = 100000;
 
 // %ProgramData%\Firewall\firewall.db
 std::wstring DefaultDatabasePath();
@@ -41,6 +45,16 @@ public:
     // Grava uma regra nova (com programas) e retorna o id.
     std::int64_t InsertRule(const Rule& rule);
 
+    // Grava um bloqueio e retorna o id. A cada tantas gravações, apaga os mais antigos
+    // além de kMaxEvents.
+    std::int64_t InsertEvent(const BlockEvent& event);
+
+    // Os `limit` bloqueios mais recentes, em ordem cronológica.
+    std::vector<BlockEvent> LoadRecentEvents(int limit) const;
+
+    // Bloqueios com id > afterId, em ordem cronológica (para --follow).
+    std::vector<BlockEvent> LoadEventsAfter(std::int64_t afterId, int limit) const;
+
     int SchemaVersion() const;
     bool WasCreated() const noexcept { return created_; }
 
@@ -51,8 +65,11 @@ private:
     void Migrate();
     void Seed();
 
+    std::vector<BlockEvent> QueryEvents(const char* sql, std::int64_t arg, int limit) const;
+
     sqlite3* db_ = nullptr;
     bool created_ = false;
+    int insertsSincePrune_ = 0;
 };
 
 }  // namespace fw

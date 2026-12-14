@@ -10,6 +10,7 @@
 #include <shlobj.h>
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -218,7 +219,9 @@ Database::~Database() {
 }
 
 Database::Database(Database&& other) noexcept
-    : db_(std::exchange(other.db_, nullptr)), created_(other.created_) {}
+    : db_(std::exchange(other.db_, nullptr)),
+      created_(other.created_),
+      insertsSincePrune_(other.insertsSincePrune_) {}
 
 Database& Database::operator=(Database&& other) noexcept {
     if (this != &other) {
@@ -227,6 +230,7 @@ Database& Database::operator=(Database&& other) noexcept {
         }
         db_ = std::exchange(other.db_, nullptr);
         created_ = other.created_;
+        insertsSincePrune_ = other.insertsSincePrune_;
     }
     return *this;
 }
@@ -389,6 +393,72 @@ std::vector<Rule> Database::LoadRules(bool enabledOnly) const {
         }
     }
     return rules;
+}
+
+std::int64_t Database::InsertEvent(const BlockEvent& e) {
+    Statement s(db_, R"sql(
+        INSERT INTO events(time, direction, app_path, protocol, local_address, local_port,
+                           remote_address, remote_port, layer, filter_id)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10))sql");
+    s.Bind(1, e.time)
+        .Bind(2, std::wstring(ToText(e.direction)))
+        .Bind(3, e.appPath)
+        .Bind(4, std::int64_t{e.protocol})
+        .Bind(5, e.localAddress)
+        .Bind(6, std::int64_t{e.localPort})
+        .Bind(7, e.remoteAddress)
+        .Bind(8, std::int64_t{e.remotePort})
+        .Bind(9, e.layer)
+        .Bind(10, static_cast<std::int64_t>(e.filterId));
+    s.Step();
+    const std::int64_t id = sqlite3_last_insert_rowid(db_);
+
+    if (++insertsSincePrune_ >= 500) {
+        insertsSincePrune_ = 0;
+        Statement prune(db_, "DELETE FROM events WHERE id <= ?1");
+        prune.Bind(1, id - kMaxEvents).Step();
+    }
+    return id;
+}
+
+std::vector<BlockEvent> Database::QueryEvents(const char* sql, std::int64_t arg, int limit) const {
+    Statement s(db_, sql);
+    s.Bind(1, arg).Bind(2, std::int64_t{limit});
+    std::vector<BlockEvent> events;
+    while (s.Step()) {
+        BlockEvent e;
+        e.id = s.Int(0);
+        e.time = s.Text(1);
+        e.direction = s.Text(2) == L"in" ? Direction::In : Direction::Out;
+        e.appPath = s.Text(3);
+        e.protocol = static_cast<std::uint8_t>(s.Int(4));
+        e.localAddress = s.Text(5);
+        e.localPort = static_cast<std::uint16_t>(s.Int(6));
+        e.remoteAddress = s.Text(7);
+        e.remotePort = static_cast<std::uint16_t>(s.Int(8));
+        e.layer = s.Text(9);
+        e.filterId = static_cast<std::uint64_t>(s.Int(10));
+        events.push_back(std::move(e));
+    }
+    return events;
+}
+
+std::vector<BlockEvent> Database::LoadRecentEvents(int limit) const {
+    auto events = QueryEvents(R"sql(
+        SELECT id, time, direction, app_path, protocol, local_address, local_port,
+               remote_address, remote_port, layer, filter_id
+        FROM events WHERE id > ?1 ORDER BY id DESC LIMIT ?2)sql",
+                              0, limit);
+    std::reverse(events.begin(), events.end());
+    return events;
+}
+
+std::vector<BlockEvent> Database::LoadEventsAfter(std::int64_t afterId, int limit) const {
+    return QueryEvents(R"sql(
+        SELECT id, time, direction, app_path, protocol, local_address, local_port,
+               remote_address, remote_port, layer, filter_id
+        FROM events WHERE id > ?1 ORDER BY id ASC LIMIT ?2)sql",
+                       afterId, limit);
 }
 
 }  // namespace fw

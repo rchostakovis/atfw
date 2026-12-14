@@ -31,6 +31,7 @@
   <ItemGroup>
     <ClCompile Include="src\Database.cpp" />
     <ClCompile Include="src\DefaultRules.cpp" />
+    <ClCompile Include="src\NetEvents.cpp" />
     <ClCompile Include="src\RuleText.cpp" />
     <ClCompile Include="src\Console.cpp" />
     <ClCompile Include="src\Security.cpp" />
@@ -41,10 +42,12 @@
     <ClCompile Include="src\WfpFilters.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="include\fwcommon\BlockEvent.h" />
     <ClInclude Include="include\fwcommon\Database.h" />
     <ClInclude Include="include\fwcommon\DefaultRules.h" />
     <ClInclude Include="include\fwcommon\Console.h" />
     <ClInclude Include="include\fwcommon\Guids.h" />
+    <ClInclude Include="include\fwcommon\NetEvents.h" />
     <ClInclude Include="include\fwcommon\Rule.h" />
     <ClInclude Include="include\fwcommon\RuleText.h" />
     <ClInclude Include="include\fwcommon\Security.h" />

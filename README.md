@@ -3,7 +3,8 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M2 — rules stored in SQLite, per-program and per-service rules).
+> **Status:** early development (milestone M3 — rules in SQLite, per-program and per-service rules,
+> logging of blocked connections).
 > Filtering is only available through the `fw test-run` test mode.
 
 ## What it does
@@ -48,7 +49,7 @@ The full specification (in Portuguese) is in [docs/SPEC.md](docs/SPEC.md).
 ## Requirements
 
 - Visual Studio 2026 with the "Desktop development with C++" (v145 toolset) and ".NET desktop development" workloads
-- Windows SDK 10.0
+- Windows SDK 10.0 (targets Windows 10 1809 or later)
 - .NET SDK 10
 - **A git clone of vcpkg.** The copy bundled with Visual Studio will not work, because `vcpkg.json` uses
   `builtin-baseline`. Point `VCPKG_ROOT` at the clone, or put it in `C:\vcpkg`.

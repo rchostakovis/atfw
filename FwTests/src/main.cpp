@@ -5,6 +5,7 @@
 #include "fwcommon/Console.h"
 #include "fwcommon/Database.h"
 #include "fwcommon/DefaultRules.h"
+#include "fwcommon/NetEvents.h"
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Text.h"
 #include "fwcommon/WfpFilters.h"
@@ -12,6 +13,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cwctype>
 #include <filesystem>
 #include <functional>
 #include <stdexcept>
@@ -279,6 +281,57 @@ void TestDatabase() {
     }
 }
 
+void TestEvents() {
+    const std::wstring path = TempDbPath(L"events");
+    fw::Database db = fw::Database::Open(path);
+    CHECK(db.LoadRecentEvents(10).empty());
+
+    for (int i = 0; i < 5; ++i) {
+        fw::BlockEvent e;
+        e.time = L"2026-12-13T23:29:1" + std::to_wstring(i) + L".000Z";
+        e.direction = i % 2 ? fw::Direction::In : fw::Direction::Out;
+        e.appPath = L"C:\\Windows\\System32\\curl.exe";
+        e.protocol = 6;
+        e.localAddress = L"10.0.2.15";
+        e.localPort = static_cast<std::uint16_t>(50000 + i);
+        e.remoteAddress = L"2606:4700::1";
+        e.remotePort = 443;
+        e.layer = L"CONNECT_V6";
+        e.filterId = 68064;
+        CHECK(db.InsertEvent(e) == i + 1);
+    }
+    const auto recent = db.LoadRecentEvents(3);
+    CHECK(recent.size() == 3);
+    CHECK(recent.front().id == 3 && recent.back().id == 5);  // cronológico
+    CHECK(recent.back().direction == fw::Direction::Out);
+    CHECK(recent[1].direction == fw::Direction::In);
+    CHECK(recent.back().appPath == L"C:\\Windows\\System32\\curl.exe");
+    CHECK(recent.back().remoteAddress == L"2606:4700::1");
+    CHECK(recent.back().localPort == 50004 && recent.back().remotePort == 443);
+    CHECK(recent.back().filterId == 68064);
+    CHECK(db.LoadEventsAfter(4, 100).size() == 1);
+    CHECK(db.LoadEventsAfter(0, 2).size() == 2);
+}
+
+void TestEventHelpers() {
+    CHECK(fw::ProtocolName(6) == L"TCP");
+    CHECK(fw::ProtocolName(58) == L"ICMPv6");
+    CHECK(fw::ProtocolName(47) == L"47");
+    CHECK(fw::LocalTimeText(L"lixo") == L"lixo");
+    CHECK(fw::LocalTimeText(L"2026-12-13T23:29:19.123Z").size() == 19);
+
+    // \Device\HarddiskVolumeN\... -> C:\...
+    wchar_t device[1024] = {};
+    CHECK(QueryDosDeviceW(L"C:", device, 1024) != 0);
+    fw::DevicePathMapper mapper;
+    const std::wstring sys = std::wstring(device) + L"\\windows\\system32\\curl.exe";
+    CHECK(mapper.ToDosPath(sys) == L"C:\\windows\\system32\\curl.exe");
+    std::wstring lower = sys;
+    for (auto& c : lower) c = static_cast<wchar_t>(towlower(c));
+    CHECK(mapper.ToDosPath(lower) == L"C:\\windows\\system32\\curl.exe");
+    CHECK(mapper.ToDosPath(L"\\device\\naoexiste\\x.exe") == L"\\device\\naoexiste\\x.exe");
+}
+
 }  // namespace
 
 int wmain() {
@@ -292,6 +345,8 @@ int wmain() {
         {L"tradução regra -> filtros", TestTranslation},
         {L"regras padrão", TestDefaultRules},
         {L"banco SQLite", TestDatabase},
+        {L"bloqueios no banco", TestEvents},
+        {L"bloqueios: auxiliares", TestEventHelpers},
     };
 
     for (const TestCase& t : tests) {

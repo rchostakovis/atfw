@@ -3,6 +3,8 @@
 
 #include "Commands.h"
 
+#include "fwcommon/NetEvents.h"
+#include "fwcommon/RuleText.h"
 #include "fwcommon/Security.h"
 #include "fwcommon/Text.h"
 #include "fwcommon/WfpEngine.h"
@@ -13,9 +15,12 @@
 
 #include <cstdio>
 #include <cwchar>
+#include <map>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace fwcli {
@@ -69,6 +74,64 @@ bool ParseOptions(int argc, wchar_t* argv[], Options& opt) {
     }
     return true;
 }
+
+// Mostra e grava os bloqueios. Bloqueios repetidos (mesma direção, programa, protocolo e
+// destino) dentro de kQuietMs aparecem uma vez só; a próxima linha informa quantos foram omitidos.
+class BlockLogger {
+public:
+    explicit BlockLogger(fw::Database& db) : db_(db) {}
+
+    void OnBlock(const fw::BlockEvent& e) {
+        std::lock_guard lock(mutex_);
+        try {
+            db_.InsertEvent(e);
+        } catch (const fw::DatabaseError& err) {
+            if (!dbErrorShown_) {
+                std::fwprintf(stderr, L"fw: falha ao gravar bloqueio: %s\n",
+                              fw::FromUtf8(err.what()).c_str());
+                dbErrorShown_ = true;
+            }
+        }
+        ++total_;
+
+        const std::wstring key = std::wstring(fw::ToText(e.direction)) + L"|" + e.appPath + L"|" +
+                                 std::to_wstring(e.protocol) + L"|" + e.remoteAddress + L"|" +
+                                 std::to_wstring(e.direction == fw::Direction::Out ? e.remotePort
+                                                                                   : e.localPort);
+        const ULONGLONG now = GetTickCount64();
+        Seen& seen = seen_[key];
+        if (seen.lastShown != 0 && now - seen.lastShown < kQuietMs) {
+            ++seen.omitted;
+            return;
+        }
+        std::wstring line = L"BLOQUEIO " + FormatEvent(e);
+        if (seen.omitted > 0) {
+            line += L"  (+" + std::to_wstring(seen.omitted) + L" repetidos)";
+        }
+        std::wprintf(L"%s\n", line.c_str());
+        std::fflush(stdout);
+        seen.lastShown = now;
+        seen.omitted = 0;
+    }
+
+    unsigned long long Total() {
+        std::lock_guard lock(mutex_);
+        return total_;
+    }
+
+private:
+    static constexpr ULONGLONG kQuietMs = 10000;
+    struct Seen {
+        ULONGLONG lastShown = 0;
+        unsigned omitted = 0;
+    };
+
+    fw::Database& db_;
+    std::mutex mutex_;
+    std::map<std::wstring, Seen> seen_;
+    unsigned long long total_ = 0;
+    bool dbErrorShown_ = false;
+};
 
 bool Confirm() {
     std::wprintf(
@@ -169,10 +232,24 @@ int TestRun(int argc, wchar_t* argv[]) {
         }
 
         std::wprintf(L"Filtros criados (%zu):\n", ids.size());
+        std::unordered_map<std::uint64_t, fw::Layer> blockFilters;
         for (size_t i = 0; i < specs.size(); ++i) {
             std::wprintf(L"  %6llu  %s\n", static_cast<unsigned long long>(ids[i]),
                          fw::Describe(specs[i]).c_str());
+            if (specs[i].action == fw::Action::Block) {
+                blockFilters.emplace(ids[i], specs[i].layer);
+            }
         }
+
+        // Registro de bloqueios (SPEC 5.6).
+        fw::NetEventCollection collection(engine.Get());
+        if (collection.Changed()) {
+            std::wprintf(L"\nColeta de eventos de rede da WFP ligada (será desligada ao sair).\n");
+        }
+        BlockLogger logger(*db);
+        fw::NetEventMonitor monitor;
+        monitor.Start(engine.Get(), std::move(blockFilters),
+                      [&logger](const fw::BlockEvent& e) { logger.OnBlock(e); });
         if (opt.timeoutSeconds != 0) {
             std::wprintf(L"\nFirewall ATIVO (sessão dinâmica). Encerra em %lu s ou com Ctrl+C.\n",
                          opt.timeoutSeconds);
@@ -185,8 +262,11 @@ int TestRun(int argc, wchar_t* argv[]) {
             g_stopEvent, opt.timeoutSeconds != 0 ? opt.timeoutSeconds * 1000 : INFINITE);
         std::wprintf(wait == WAIT_TIMEOUT ? L"\nTempo esgotado. " : L"\nEncerrando. ");
 
+        monitor.Stop();
+        collection.Restore();
         engine.Close();  // fecha a sessão dinâmica: a WFP remove provider, sublayer e filtros
-        std::wprintf(L"Filtros removidos.\n");
+        std::wprintf(L"Filtros removidos. %llu bloqueios registrados (veja: fw events).\n",
+                     logger.Total());
     } catch (const fw::WfpError& e) {
         std::fwprintf(stderr, L"fw: %s\n", e.Describe().c_str());
         if (e.Code() == static_cast<DWORD>(FWP_E_ALREADY_EXISTS)) {

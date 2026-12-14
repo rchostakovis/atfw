@@ -17,9 +17,12 @@ void PrintUsage() {
         L"Comandos:\n"
         L"  list [--all]\n"
         L"              lista as regras ativas (ou todas)\n"
+        L"  events [--last N] [--follow]\n"
+        L"              mostra os últimos N bloqueios (padrão 50); --follow acompanha os novos\n"
         L"  test-run [--dry-run] [--timeout <s>] [--yes]\n"
         L"              aplica nega-tudo + regras ativas numa sessão DINÂMICA e mantém\n"
         L"              até Ctrl+C (ou o timeout); ao sair, todos os filtros são removidos.\n"
+        L"              mostra e grava os bloqueios enquanto está ativo.\n"
         L"              --dry-run só lista os filtros, sem tocar na WFP.\n"
         L"              Exige administrador. Use em máquina virtual.\n"
         L"\n"
@@ -48,6 +51,9 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (cmd == L"list") {
         return fwcli::List(argc, argv);
+    }
+    if (cmd == L"events") {
+        return fwcli::Events(argc, argv);
     }
     if (cmd == L"test-run") {
         return fwcli::TestRun(argc, argv);
