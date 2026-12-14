@@ -59,3 +59,21 @@ fw.exe events --follow
 - Algumas linhas de `BLOQUEIO` da janela do test-run e a saída do `fw events --last 20`.
 - Se algum dos comandos da tabela **não** gerou linha de bloqueio.
 - Qual programa aparece no `ping` (o ICMP pode ser atribuído a `ping.exe` ou ao `System`).
+
+## Resultado — 2026-12-13
+
+**M3 aceita.** VM Windows x64, `fw.exe test-run --timeout 300`:
+
+- Primeira tentativa: o `fw.exe` terminava sem mensagem ao receber o primeiro evento. Causa: dependência do
+  `msvcp140.dll` da VM (antigo) com código do VS 2026 (`std::mutex`). Corrigido com CRT estático (`/MT`).
+- Bloqueios ao vivo com caminho, direção, protocolo e destino: `curl.exe` (443, IPv4 e IPv6),
+  `powershell.exe` (8080), `nslookup.exe` (UDP 53), `msedge.exe` (SSDP 1900), Windows Defender (443).
+- ICMP (ping e o ping do `Test-NetConnection`) é atribuído ao processo `System`, não ao `ping.exe`.
+- Broadcast NetBIOS (137/138) aparece como `System`; repetições agrupadas (`+N repetidos`).
+- `fw events --last 20` leu o histórico do banco, inclusive com o test-run ainda ativo.
+- Após encerrar, `netsh wfp show filters` não mostrou nenhum filtro "atfw".
+
+Observações para etapas futuras:
+- Os caminhos vêm da WFP em minúsculas; mostrar a grafia real do arquivo.
+- Para `svchost.exe`, identificar o serviço pelo SID do evento.
+- O Windows Defender roda de um caminho com versão (`...\Platform\4.18.26100.4-0\...`): caso da SPEC 7.3 (M8).
