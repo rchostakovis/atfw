@@ -16,6 +16,7 @@
 #include <condition_variable>
 #include <format>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace fwsvc {
 
@@ -85,6 +86,10 @@ void FirewallCore::Start() {
     // filtros; desligar o firewall é `fw panic` ou `FwService.exe uninstall`.
     fw::CheckWfp(L"FwpmEngineOpen0",
                  engine_.Open(fw::WfpEngine::Session::Static, L"atfw FwService"));
+    // Permissões numa sessão dinâmica: só valem com o serviço rodando (M8: sem o serviço ninguém
+    // confere o hash dos executáveis, então nada é liberado).
+    fw::CheckWfp(L"FwpmEngineOpen0",
+                 permitEngine_.Open(fw::WfpEngine::Session::Dynamic, L"atfw FwService permits"));
 
     ApplyLocked();  // reconciliação: o banco manda
 
@@ -124,9 +129,13 @@ void FirewallCore::Stop() noexcept {
         collection_->Restore();
         collection_.reset();
     }
+    if (permitEngine_.IsOpen()) {
+        permitEngine_.Close();  // a WFP apaga as permissões desta sessão
+        Log(L"permit filters removed: nothing is allowed while the service is stopped");
+    }
     if (engine_.IsOpen()) {
         engine_.Close();
-        Log(L"WFP session closed: the persistent filters stay in effect");
+        Log(L"WFP session closed: the persistent block-all filters stay in effect");
     }
     monitoring_ = false;
     blockFilters_.clear();
@@ -171,13 +180,20 @@ void FirewallCore::ApplyLocked() {
             const fw::ProviderObjects found = fw::FindProviderObjects(engine_.Get());
             EnsureProviderAndSublayer(found);
             const fw::FilterPlan plan = fw::PlanFilters(found.filters, fixed);
+            // As permissões atuais (sessão dinâmica) ficam até a troca abaixo; o resto sai
+            // (inclusive permissões persistentes de versões antigas).
+            const std::unordered_set<std::uint64_t> current(applied_.permitIds.begin(),
+                                                            applied_.permitIds.end());
             for (std::uint64_t id : plan.remove) {
+                if (current.contains(id)) {
+                    continue;
+                }
                 const DWORD rc = FwpmFilterDeleteById0(engine_.Get(), id);
                 if (rc != static_cast<DWORD>(FWP_E_FILTER_NOT_FOUND)) {
                     fw::CheckWfp(L"FwpmFilterDeleteById0", rc);
                 }
+                ++removed;
             }
-            removed = plan.remove.size();
             for (const auto& [index, id] : plan.kept) {
                 if (fixed[index].lifetime == fw::Lifetime::Persistent) {
                     blockFilters.emplace(id, fixed[index].layer);
@@ -192,10 +208,19 @@ void FirewallCore::ApplyLocked() {
                     bootToAdd.push_back(index);
                 }
             }
+            txn.Commit();
+        }
+        {
+            // Troca atômica das permissões, na sessão dinâmica (SPEC 5.5).
+            fw::WfpTransaction txn(permitEngine_.Get());
+            for (std::uint64_t id : applied_.permitIds) {
+                const DWORD rc = FwpmFilterDeleteById0(permitEngine_.Get(), id);
+                if (rc != static_cast<DWORD>(FWP_E_FILTER_NOT_FOUND)) {
+                    fw::CheckWfp(L"FwpmFilterDeleteById0", rc);
+                }
+            }
             for (const fw::FilterSpec& spec : specs) {
-                fw::FilterSpec persistent = spec;
-                persistent.lifetime = fw::Lifetime::Persistent;
-                next.permitIds.push_back(fw::AddFilter(engine_.Get(), persistent));
+                next.permitIds.push_back(fw::AddFilter(permitEngine_.Get(), spec));  // Session
             }
             txn.Commit();
         }

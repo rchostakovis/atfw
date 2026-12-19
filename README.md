@@ -4,7 +4,8 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
 > **Status:** early development (milestone M8 — allowed executables are pinned by SHA-256; a changed executable loses its rule).
-> Filters are *persistent*: they stay in effect when the service is stopped and after a reboot.
+> The default-deny is *persistent*: when the service is stopped (and after a reboot, until it starts) the
+> network is **blocked**; allow rules only apply while the service runs.
 > To turn the firewall off, use `fw panic` (or `FwService.exe uninstall`).
 
 ## What it does
@@ -102,8 +103,9 @@ machine off the network.
 
 - **Always test in a virtual machine** (e.g. Hyper-V) and take a checkpoint before each test.
 - WFP requires administrator rights.
-- The service's filters are *persistent* (and the default-deny is also a boot-time filter): stopping or killing
-  the service does **not** restore the network. `fw test-run` uses a *dynamic* session and only runs when the
+- The default-deny is *persistent* (and also a boot-time filter); allow rules live in the service's dynamic
+  session. Stopping or killing the service therefore **blocks everything** until it runs again (it restarts
+  itself after a crash). `fw test-run` uses a *dynamic* session and only runs when the
   firewall is not installed.
 - `fw panic` removes every filter created by the firewall (persistent and boot-time), even if the service is
   stopped or broken, stops the service and sets it to manual start.

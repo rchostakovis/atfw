@@ -46,7 +46,7 @@
   <data name="Status_Rules" xml:space="preserve"><value>Rules:</value></data>
   <data name="Status_Filters" xml:space="preserve"><value>WFP filters:</value></data>
   <data name="Status_Blocks" xml:space="preserve"><value>Blocks:</value></data>
-  <data name="Status_ServiceNotRunning" xml:space="preserve"><value>not running: no block notices or logging. Firewall filters already installed stay in effect until fw panic.</value></data>
+  <data name="Status_ServiceNotRunning" xml:space="preserve"><value>not running: the network stays BLOCKED (nothing is allowed) until the service starts again or fw panic.</value></data>
   <data name="Status_ServiceRunning" xml:space="preserve"><value>running (version {0}, since {1})</value></data>
   <data name="Status_RulesValue" xml:space="preserve"><value>{0} enabled of {1}</value></data>
   <data name="Status_FiltersValue" xml:space="preserve"><value>{0} block + {1} permit; {2} boot</value></data>

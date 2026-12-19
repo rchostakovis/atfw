@@ -17,7 +17,7 @@ enum class Layer { ConnectV4, ConnectV6, RecvAcceptV4, RecvAcceptV6 };
 enum class Action { Permit, Block };
 
 // Tempo de vida do filtro na WFP (SPEC 5.5).
-//   Session:    some com a sessão (dinâmica no `fw test-run`).
+//   Session:    some com a sessão (dinâmica: `fw test-run` e as permissões do serviço).
 //   Persistent: sobrevive ao serviço parado e ao reinício, até ser apagado (serviço, M7b).
 //   BootTime:   vale do início do driver de rede até o BFE subir (só o nega-tudo).
 enum class Lifetime { Session, Persistent, BootTime };

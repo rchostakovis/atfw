@@ -226,7 +226,8 @@ int Install() {
     SERVICE_DESCRIPTIONW description{const_cast<wchar_t*>(kDescription)};
     ChangeServiceConfig2W(service.h, SERVICE_CONFIG_DESCRIPTION, &description);
 
-    // Reinicia sozinho se cair (os filtros persistentes seguem valendo; voltam os avisos e o registro).
+    // Reinicia sozinho se cair: enquanto isso o nega-tudo persistente bloqueia tudo (as permissões
+    // são da sessão do serviço e somem com ele).
     SC_ACTION actions[3] = {{SC_ACTION_RESTART, 5000}, {SC_ACTION_RESTART, 5000},
                             {SC_ACTION_RESTART, 30000}};
     SERVICE_FAILURE_ACTIONSW failure{};

@@ -17,11 +17,12 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
 | **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | `c85c55e` | [TESTE-M7b.md](TESTE-M7b.md) |
 | **M8** — hash do executável liberado | ✅ aceita | `344f329` | [TESTE-M8.md](TESTE-M8.md) |
+| **M8b** — permissões só com o serviço rodando | 🟡 **implementada, falta testar na VM** | — | [TESTE-M8b.md](TESTE-M8b.md) |
 
 ## Próximo passo
 
-1. Decidir o limite da M8: com o serviço parado (e do boot até ele subir) as permissões persistentes
-   continuam valendo para um executável alterado.
+1. Rodar o roteiro [TESTE-M8b.md](TESTE-M8b.md) na VM: permissões só com o serviço rodando (mudaram
+   `fw.exe`, `FwService.exe` e `FwUI.exe`).
 2. Depois: proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
    ou uma das pendências.
 
@@ -53,7 +54,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Regra sem programa | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
 | Liberação de programas | **sempre explícita** (2026-12-18): sem detecção automática; sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica; o usuário é avisado do bloqueio e decide | nada sai sem o usuário saber; M5 cancelada |
 | FwUI e UAC | a FwUI roda **sem elevação**; cada alteração abre uma cópia elevada (`FwUI.exe --apply`) só para gravá-la | malware não "clica" por você; decisão de 2026-12-19 |
-| Serviço parado | filtros **continuam valendo** (a partir da M7b); desligar = `fw panic` ou desinstalar | queda do serviço (ou malware) não libera a rede; decisão de 2026-12-19 |
+| Serviço parado | só o nega-tudo persistente: **nada sai** até o serviço voltar (permissões na sessão dinâmica do serviço; revisto com a M8); desligar = `fw panic` ou desinstalar | sem o serviço ninguém confere o hash dos executáveis; queda (ou malware) não libera a rede; decisão de 2026-12-19 |
 | `fw panic` | para o serviço, inicialização vira **manual**, remove tudo do provider numa transação | reiniciar não volta a travar a rede |
 | Reconciliação (M7b) | a cada início e alteração, numa transação: mantém os nega-tudo de **chave fixa**, apaga todo o resto do provider e recria as permissões do banco | simples e sem janela sem filtro; não precisa guardar ids |
 | Filtros de boot recusados | só aviso (log e status); o serviço segue com os persistentes | decisão de 2026-12-19 |
@@ -96,6 +97,12 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [ ] Proteção contra adulteração por **administrador** (hoje só contra processos sem elevação): ACL nos
       filtros WFP e no serviço restrita ao SYSTEM; vigiar mudanças na WFP (`FwpmFilterSubscribeChanges`)
       e recriar/avisar. Não impede um administrador determinado (conversa de 2026-12-19).
+- [x] **Versão nos executáveis** (2026-12-19): fonte única em `FwCommon\include\fwcommon\VersionInfo.h` (versão,
+      produto, autor, copyright, URL), usada pelo C++ (`fw version`, log), pelos `.rc` (`VersionInfo.rc2`) e pela FwUI
+      (`Directory.Build.props`). Para lançar uma versão nova: mudar só esse arquivo.
+- [x] **Ícones** (2026-12-19): escudo com um símbolo por executável (`fw.exe` prompt, `FwService.exe` engrenagem,
+      `FwUI.exe` muro); a bandeja fica azul conectada e cinza sem o serviço. Fonte: `tools\icons\make-icons.ps1`
+      gera `assets\icons\*.ico`.
 - [x] **FwUI caía ao parar o serviço** (2026-12-19): fechar a conexão com o pipe quebrado lançava `IOException`
       na thread de bloqueios. Fechar a conexão agora não falha e a thread sobrevive a qualquer erro; conferido na VM
       (continua na bandeja e reconecta).

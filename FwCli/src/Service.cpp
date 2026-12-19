@@ -123,7 +123,8 @@ void PrintWarnings(const fw::Json& result) {
 
 namespace {
 
-// Serviço fora do ar: os filtros persistentes (M7b) continuam valendo? Lê direto da WFP.
+// Serviço fora do ar: o nega-tudo persistente (M7b) está lá? Lê direto da WFP. As permissões
+// são da sessão do serviço (M8): sem ele, nada sai.
 void PrintFiltersWithoutService() {
     try {
         fw::WfpEngine engine;
@@ -136,8 +137,8 @@ void PrintFiltersWithoutService() {
             boot += f.bootTime;
         }
         if (persistent > 0) {
-            std::wprintf(L"Firewall filters in WFP: %zu persistent, %zu boot-time: STILL in "
-                         L"effect.\nWithout the service there are no notifications and no block log. "
+            std::wprintf(L"Firewall filters in WFP: %zu persistent, %zu boot-time: the network is "
+                         L"BLOCKED.\nNothing is allowed while the service is stopped. "
                          L"To turn the firewall off: fw panic\n",
                          persistent, boot);
         } else {
@@ -193,8 +194,9 @@ int Status(int, wchar_t*[]) {
                  static_cast<long long>(s->value("rulesEnabled", 0)),
                  static_cast<long long>(s->value("rulesTotal", 0)));
     if (s->value("wfp", false)) {
-        std::wprintf(L"WFP filters (%s): %lld block + %lld permit; %lld boot-time\n",
-                     u("session").c_str(), static_cast<long long>(s->value("blockFilters", 0)),
+        std::wprintf(L"WFP filters: %lld block (persistent) + %lld permit (while the service "
+                     L"runs); %lld boot-time\n",
+                     static_cast<long long>(s->value("blockFilters", 0)),
                      static_cast<long long>(s->value("permitFilters", 0)),
                      static_cast<long long>(s->value("bootFilters", 0)));
     } else {

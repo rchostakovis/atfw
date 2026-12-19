@@ -74,9 +74,10 @@ private:
         size_t activeRules = 0;
     };
 
-    // Reconciliação (SPEC 5.5): numa transação, garante provider, sublayer e nega-tudo
-    // persistentes, apaga os demais filtros do provider e recria as permissões a partir do banco.
-    // Depois, noutra transação, cria os nega-tudo de boot que faltarem (falha = só aviso).
+    // Reconciliação (SPEC 5.5): numa transação da sessão estática, garante provider, sublayer e
+    // nega-tudo persistentes e apaga os demais filtros do provider (menos as permissões atuais);
+    // noutra, da sessão dinâmica, troca as permissões pelas do banco. Por fim cria os nega-tudo de
+    // boot que faltarem (falha = só aviso).
     // Exige mutex_. Lança WfpError (estado anterior mantido) ou DatabaseError.
     void ApplyLocked();
 
@@ -119,7 +120,8 @@ private:
     Options options_;
     std::mutex mutex_;  // banco + WFP
     std::optional<fw::Database> db_;
-    fw::WfpEngine engine_;
+    fw::WfpEngine engine_;        // sessão estática: provider, sublayer, nega-tudo persistente e de boot
+    fw::WfpEngine permitEngine_;  // sessão DINÂMICA: as permissões somem quando o serviço termina
     std::unique_ptr<fw::NetEventCollection> collection_;
     fw::NetEventMonitor monitor_;
     std::unordered_map<std::uint64_t, fw::Layer> blockFilters_;  // nega-tudo persistentes
