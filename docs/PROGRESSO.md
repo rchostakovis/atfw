@@ -15,7 +15,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
 | **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
 | **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
-| **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | (a commitar) | [TESTE-M7b.md](TESTE-M7b.md) |
+| **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | `c85c55e` | [TESTE-M7b.md](TESTE-M7b.md) |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
