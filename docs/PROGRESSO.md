@@ -76,13 +76,28 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 ## Pendências e melhorias anotadas
 
 - [ ] Mostrar a grafia real dos caminhos nos bloqueios (hoje em minúsculas).
-- [ ] Identificar o serviço por trás de `svchost.exe` nos bloqueios (SID do evento).
+- [ ] Identificar o serviço por trás de `svchost.exe` nos bloqueios (SID do evento). Hoje o `svchost.exe`
+      não gera aviso na FwUI e negá-lo silenciaria todos os serviços.
 - [ ] Caminhos com versão (Defender, Discord...) e pastas graváveis — M8.
 - [ ] DHCP v4 também gera filtros nas camadas IPv6 (e DHCPv6 nas IPv4): inofensivo, mas dá para limitar
       por família.
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
+- [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
+      O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
+      `FwService.exe console --no-wfp` num pipe de teste (`ATFW_PIPE`).
+- [ ] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios.
+- [ ] `fw test-run` depois de um `fw panic` pode avisar ao remover filtros que já não existem (a confirmar
+      no teste da M7a).
 - [ ] Pontos em aberto da SPEC 14: lista final de ICMPv6, serviços sem SID próprio, retenção de eventos,
       idioma da interface, fase 2.
+
+## Histórico das sessões
+
+- **2026-12-13:** M0 a M4 implementadas; M1 a M3 aceitas na VM.
+- **2026-12-18/19:** M4 aceita. M5 (`fw detect`) feita e **cancelada**: a liberação passa a ser sempre
+  explícita (sem detecção, sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica). M6 dividida: M6a (lista de
+  negados) e M6b (FwUI com aviso de bloqueio), ambas aceitas na VM. M7 dividida: M7a (`fw panic`)
+  implementada, **parou aqui, aguardando o teste na VM** ([TESTE-M7a.md](TESTE-M7a.md)); depois, M7b.
 
 ## Ambiente de desenvolvimento
 
