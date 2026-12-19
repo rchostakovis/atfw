@@ -114,3 +114,10 @@ Esperado: `rodando`. No **B**, `curl.exe -m 5 -I http://example.com:8080` volta 
 
 - A saída dos passos 3, 4 e 5 (no **A**) e o que o test-run mostrou ao sair (passo 5).
 - Qualquer passo com resultado diferente do esperado.
+
+## Resultado — 2026-12-19
+
+**M7a aceita.** VM Windows x64: todos os passos do roteiro passaram, com o resultado esperado
+(recusa sem administrador; `--dry-run` sem mudanças; `panic` com o serviço ativo deixa o serviço parado
+e com inicialização manual e devolve a rede; repetir não dá erro; `panic` remove os filtros de um
+`fw test-run` ainda rodando; voltar a proteger com `sc config` / `sc start`).

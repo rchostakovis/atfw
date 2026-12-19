@@ -14,14 +14,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
 | **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
-| **M7a** — `fw panic` | 🟡 **implementada, falta testar na VM** | — | [TESTE-M7a.md](TESTE-M7a.md) |
+| **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
 | M7b — persistência, filtro de boot, reconciliação | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M7a.md](TESTE-M7a.md) na VM (só o `fw.exe` mudou).
-2. Registrar o resultado e seguir para a M7b (filtros persistentes e de boot). A M7b só começa com o `fw panic` aceito.
+1. **M7b**: filtros persistentes e de boot, e reconciliação ao iniciar o serviço (o `fw panic` já foi aceito).
+2. Conferir na VM a FwUI multilíngue (inglês padrão, pt-BR, espanhol).
 
 ## O que existe hoje
 
@@ -106,8 +106,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   explícita (sem detecção, sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica). M6 dividida: M6a (lista de
   negados) e M6b (FwUI com aviso de bloqueio), ambas aceitas na VM. M7 dividida: M7a (`fw panic`)
   implementada, **parou aqui, aguardando o teste na VM** ([TESTE-M7a.md](TESTE-M7a.md)); depois, M7b.
-- **2026-12-19 (tarde):** FwUI multilíngue (inglês padrão, pt-BR, espanhol), fora das etapas; M7a ainda
-  aguardando o teste na VM.
+- **2026-12-19 (tarde):** FwUI multilíngue (inglês padrão, pt-BR, espanhol), fora das etapas. **M7a aceita**
+  na VM; próximo: M7b.
 
 ## Ambiente de desenvolvimento
 
