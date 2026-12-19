@@ -64,6 +64,11 @@ void PrintUsage() {
         L"                            aplica nega-tudo + regras ativas numa sessão DINÂMICA,\n"
         L"                            mostra os bloqueios e remove tudo ao sair (Ctrl+C).\n"
         L"\n"
+        L"Emergência (exige administrador; não depende do serviço):\n"
+        L"  panic [--dry-run]         para o serviço (inicialização passa a manual) e remove\n"
+        L"                            TODOS os filtros do firewall da WFP: a rede volta.\n"
+        L"                            --dry-run só mostra o que seria feito.\n"
+        L"\n"
         L"  version                   versão do programa e das bibliotecas\n"
         L"  help                      esta ajuda\n");
 }
@@ -108,6 +113,9 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (cmd == L"denied") {
         return fwcli::DeniedList(argc, argv);
+    }
+    if (cmd == L"panic") {
+        return fwcli::Panic(argc, argv);
     }
     if (cmd == L"test-run") {
         return fwcli::TestRun(argc, argv);

@@ -45,6 +45,7 @@
   <ItemGroup>
     <ClCompile Include="src\Denied.cpp" />
     <ClCompile Include="src\Events.cpp" />
+    <ClCompile Include="src\Panic.cpp" />
     <ClCompile Include="src\List.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Service.cpp" />

@@ -14,12 +14,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
 | **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
-| M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
+| **M7a** — `fw panic` | 🟡 **implementada, falta testar na VM** | — | [TESTE-M7a.md](TESTE-M7a.md) |
+| M7b — persistência, filtro de boot, reconciliação | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. M7 — persistência (filtros persistentes), filtro de boot, reconciliação ao iniciar e `fw panic` (SPEC 5.5, 9.3, 11).
+1. Rodar o roteiro [TESTE-M7a.md](TESTE-M7a.md) na VM (só o `fw.exe` mudou).
+2. Registrar o resultado e seguir para a M7b (filtros persistentes e de boot). A M7b só começa com o `fw panic` aceito.
 
 ## O que existe hoje
 
@@ -30,7 +32,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   cliente do named pipe.
 - **FwService**: serviço Windows (`install`, `uninstall`, `console`); dono da WFP e do banco;
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
-- **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`,
+- **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
 - **FwTests**: testes de unidade sem administrador nem WFP (237 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
@@ -49,6 +51,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Regra sem programa | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
 | Liberação de programas | **sempre explícita** (2026-12-18): sem detecção automática; sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica; o usuário é avisado do bloqueio e decide | nada sai sem o usuário saber; M5 cancelada |
 | FwUI e UAC | a FwUI roda **sem elevação**; cada alteração abre uma cópia elevada (`FwUI.exe --apply`) só para gravá-la | malware não "clica" por você; decisão de 2026-12-19 |
+| Serviço parado | filtros **continuam valendo** (a partir da M7b); desligar = `fw panic` ou desinstalar | queda do serviço (ou malware) não libera a rede; decisão de 2026-12-19 |
+| `fw panic` | para o serviço, inicialização vira **manual**, remove tudo do provider numa transação | reiniciar não volta a travar a rede |
 | Quais bloqueios avisam | só **saída**; **não** System nem `svchost.exe` | entrada é ruído; negar svchost silenciaria todos os serviços |
 | "Não liberar" no aviso | **para sempre** (lista de programas negados no banco); a interface lista os negados e permite liberar depois | decisão do usuário em 2026-12-18 |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |

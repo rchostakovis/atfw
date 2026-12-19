@@ -39,6 +39,7 @@
     <ClCompile Include="src\Security.cpp" />
     <ClCompile Include="src\Text.cpp" />
     <ClCompile Include="src\Version.cpp" />
+    <ClCompile Include="src\WfpCleanup.cpp" />
     <ClCompile Include="src\WfpEngine.cpp" />
     <ClCompile Include="src\WfpError.cpp" />
     <ClCompile Include="src\WfpFilters.cpp" />
@@ -57,6 +58,7 @@
     <ClInclude Include="include\fwcommon\Security.h" />
     <ClInclude Include="include\fwcommon\Text.h" />
     <ClInclude Include="include\fwcommon\Version.h" />
+    <ClInclude Include="include\fwcommon\WfpCleanup.h" />
     <ClInclude Include="include\fwcommon\WfpEngine.h" />
     <ClInclude Include="include\fwcommon\WfpError.h" />
     <ClInclude Include="include\fwcommon\WfpFilters.h" />

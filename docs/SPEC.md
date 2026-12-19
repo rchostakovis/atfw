@@ -129,6 +129,7 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 - **Desenvolvimento:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. **Este é o padrão até a etapa M7.**
 - **Produção:** filtros **persistentes** (`FWPM_FILTER_FLAG_PERSISTENT`) e o "nega tudo" também como filtro de **boot** (`FWPM_FILTER_FLAG_BOOTTIME`), para proteger desde a inicialização, antes do serviço subir.
 - Ao iniciar, o serviço reconcilia: remove os filtros do seu provider que não correspondem ao banco e cria os que faltam.
+- **Serviço parado** (decidido em 2026-12-19): os filtros persistentes **continuam valendo** (nega-tudo + regras ativas); só param os avisos e o registro de bloqueios. Um malware que derrube o serviço não libera a rede. Desligar o firewall de propósito: `fw panic` ou `FwService.exe uninstall` (que remove os filtros).
 
 ### 5.6 Registro de bloqueios
 
@@ -263,6 +264,12 @@ fw panic                          remove a sublayer e TODOS os filtros do provid
 
 Deve funcionar mesmo com o serviço parado ou corrompido (fala direto com a WFP). Documentar também a alternativa manual com `netsh wfp`.
 
+Implementado na M7a (2026-12-19):
+1. Para o `FwService` (espera até 20 s) e muda a inicialização de automática para **manual**, para um reinício não reaplicar as regras que derrubaram a rede.
+2. Numa única transação da WFP, remove todos os filtros do provider em **todas** as camadas (inclusive de boot e desativados), a sublayer e o provider.
+3. `fw panic --dry-run` só mostra o que seria feito. Para voltar: `sc config FwService start= auto` e `sc start FwService`.
+- Verificação manual: `netsh wfp show filters file=-` (procurar "atfw") e `netsh wfp show boottimepolicy file=-`. O `netsh` não remove filtros; sem o `fw.exe`, a alternativa é `FwService.exe uninstall` (que, a partir da M7b, também remove os filtros).
+
 ---
 
 ## 10. Interface (FwUI)
@@ -290,7 +297,8 @@ Telas mínimas da fase 1:
 | ~~M5~~ | ~~Detecção de programas (`fw detect`)~~ — **cancelada em 2026-12-18**: a liberação é sempre explícita (seção 2, princípio 5) | — |
 | **M6a** | Lista de programas negados no serviço (schema v2) + `fw deny/undeny/denied` | Negado continua bloqueado e marcado `[negado]`; liberar (regra) tira da lista; negar não exige admin |
 | **M6b** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
-| **M7** | Persistência + filtro de boot + reconciliação ao iniciar + `fw panic` | Após reiniciar a VM, a proteção vale antes do login; `fw panic` restaura a rede |
+| **M7a** | `fw panic` | Com o serviço ativo, `fw panic` restaura a rede, deixa o serviço parado e em inicialização manual; repetir não dá erro |
+| **M7b** | Persistência + filtro de boot + reconciliação ao iniciar | Após reiniciar a VM, a proteção vale antes do login; parar o serviço mantém o bloqueio; `fw panic` restaura a rede |
 | **M8** | Avisos de caminho gravável, regras com caminho versionado, verificação de assinatura | Trocar o executável de uma regra com assinante faz a regra ser suspensa |
 
 ---
