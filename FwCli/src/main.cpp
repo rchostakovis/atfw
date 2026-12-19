@@ -52,8 +52,6 @@ void PrintUsage() {
         L"  delete <id|nome>          exclui uma regra criada pelo usuário (*)\n"
         L"  events [--last N] [--follow]\n"
         L"                            últimos N bloqueios (padrão 50); --follow acompanha\n"
-        L"  detect                    procura navegadores e clientes SSH/FTP/e-mail instalados\n"
-        L"                            e atualiza os programas das regras padrão (*)\n"
         L"\n"
         L"  (*) exige um prompt de administrador (elevado).\n"
         L"  list e events aceitam --db <arquivo> para ler um banco diretamente, sem o serviço.\n"
@@ -101,9 +99,6 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (cmd == L"events") {
         return fwcli::Events(argc, argv);
-    }
-    if (cmd == L"detect") {
-        return fwcli::Detect(argc, argv);
     }
     if (cmd == L"test-run") {
         return fwcli::TestRun(argc, argv);

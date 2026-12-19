@@ -238,108 +238,6 @@ void TestDefaultRules() {
     CHECK(enabled == 10);
 }
 
-void TouchFile(const std::filesystem::path& path) {
-    std::filesystem::create_directories(path.parent_path());
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                           FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-}
-
-bool Contains(const std::vector<std::wstring>& items, const std::wstring& value) {
-    for (const auto& i : items) {
-        if (_wcsicmp(i.c_str(), value.c_str()) == 0) return true;
-    }
-    return false;
-}
-
-void TestDetection() {
-    using fw::ProgramGroup;
-    CHECK(fw::GroupForBuiltinRule(L"https") == ProgramGroup::Browsers);
-    CHECK(fw::GroupForBuiltinRule(L"http") == ProgramGroup::Browsers);
-    CHECK(fw::GroupForBuiltinRule(L"ssh") == ProgramGroup::SshClients);
-    CHECK(fw::GroupForBuiltinRule(L"email") == ProgramGroup::EmailClients);
-    CHECK(!fw::GroupForBuiltinRule(L"dns").has_value());
-
-    const std::vector<std::wstring> profiles = {L"C:\\Users\\ana"};
-    CHECK(fw::IsUnderProfile(L"C:\\Users\\Ana\\AppData\\Local\\x.exe", profiles));
-    CHECK(!fw::IsUnderProfile(L"C:\\Users\\anabela\\x.exe", profiles));
-    CHECK(!fw::IsUnderProfile(L"C:\\Program Files\\x.exe", profiles));
-    CHECK(Contains(fw::CandidatePaths(ProgramGroup::Browsers, profiles),
-                   L"C:\\Users\\ana\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe"));
-
-    // Perfil falso numa pasta temporária: instalação por usuário e pasta com versão.
-    wchar_t tmp[MAX_PATH] = {};
-    GetTempPathW(MAX_PATH, tmp);
-    const std::filesystem::path prof = std::filesystem::path(tmp) / L"atfw-test-profile";
-    std::filesystem::remove_all(prof);
-    const auto chrome = prof / L"AppData\\Local\\Google\\Chrome\\Application\\chrome.exe";
-    const auto opera = prof / L"AppData\\Local\\Programs\\Opera\\115.0.5322.68\\opera.exe";
-    TouchFile(chrome);
-    TouchFile(opera);
-    TouchFile(prof / L"AppData\\Local\\Programs\\Opera\\opera.exe");  // inicializador: ignorado
-    const auto found = fw::DetectInstalledPrograms(ProgramGroup::Browsers, {prof.wstring()});
-    CHECK(Contains(found, chrome.wstring()));
-    CHECK(Contains(found, opera.wstring()));
-    CHECK(!Contains(found, (prof / L"AppData\\Local\\Programs\\Opera\\opera.exe").wstring()));
-    for (size_t i = 0; i < found.size(); ++i) {  // sem repetição
-        for (size_t j = i + 1; j < found.size(); ++j) {
-            CHECK(_wcsicmp(found[i].c_str(), found[j].c_str()) != 0);
-        }
-    }
-    std::filesystem::remove_all(prof);
-
-    // Mesclagem: acrescenta o que falta, retira o que não existe, mantém o resto.
-    fw::Rule https;
-    https.id = 8;
-    https.builtin = true;
-    https.builtinKey = L"https";
-    https.name = L"HTTPS";
-    https.programs = {fw::Program::FromPath(L"C:\\a\\edge.exe"),
-                      fw::Program::FromPath(L"C:\\velho\\chrome.exe"),
-                      fw::Program::FromService(L"Algum")};
-    fw::Rule http = https;
-    http.id = 7;
-    http.builtinKey = L"http";
-    http.name = L"HTTP";
-    http.programs = {};
-    fw::Rule dns;
-    dns.id = 6;
-    dns.builtin = true;
-    dns.builtinKey = L"dns";
-    dns.programs = {fw::Program::FromService(L"Dnscache")};
-    fw::Rule user = https;
-    user.id = 20;
-    user.builtin = false;
-    user.builtinKey.clear();
-    std::vector<fw::Rule> rules = {dns, http, https, user};
-
-    int calls = 0;
-    const auto detected = [&](ProgramGroup g) {
-        ++calls;
-        return g == ProgramGroup::Browsers
-                   ? std::vector<std::wstring>{L"C:\\A\\EDGE.EXE", L"C:\\novo\\firefox.exe"}
-                   : std::vector<std::wstring>{};
-    };
-    const auto exists = [](const std::wstring& p) { return p != L"C:\\velho\\chrome.exe"; };
-    const auto changes = fw::ApplyDetectedPrograms(rules, detected, exists);
-    CHECK(calls == 1);  // http e https usam o mesmo grupo
-    CHECK(changes.size() == 2);
-    CHECK(changes[0].ruleId == 7 && changes[0].added.size() == 2 && changes[0].removed.empty());
-    CHECK(changes[1].ruleId == 8 && changes[1].added.size() == 1 &&
-          changes[1].added[0] == L"C:\\novo\\firefox.exe");
-    CHECK(changes[1].removed.size() == 1 && changes[1].removed[0] == L"C:\\velho\\chrome.exe");
-    CHECK(rules[2].programs.size() == 3);
-    CHECK(rules[2].programs[0].path == L"C:\\a\\edge.exe");
-    CHECK(rules[2].programs[1].kind == fw::ProgramKind::Service);
-    CHECK(rules[2].programs[2].path == L"C:\\novo\\firefox.exe");
-    CHECK(rules[0].programs.size() == 1);  // dns intocada
-    CHECK(rules[3].programs.size() == 3);  // regra do usuário intocada
-
-    // Segunda passada: nada muda.
-    const auto again = fw::ApplyDetectedPrograms(rules, detected, exists);
-    CHECK(!again[0].Changed() && !again[1].Changed());
-}
-
 void TestDatabase() {
     const std::wstring path = TempDbPath(L"db");
     {
@@ -554,18 +452,6 @@ void TestCore() {
     CHECK(core.Handle("listEvents", {{"last", 10}}, false).empty());
     CHECK(ErrorCode([&] { core.Handle("listEvents", {{"last", -1}}, false); }) == "invalid");
     CHECK(ErrorCode([&] { core.Handle("naoExiste", Json::object(), false); }) == "invalid");
-    // Detecção de programas: exige administrador; uma segunda execução não muda nada.
-    CHECK(ErrorCode([&] { core.Handle("detectPrograms", Json::object(), false); }) == "forbidden");
-    Json d = core.Handle("detectPrograms", Json::object(), true);
-    CHECK(d["rules"].size() == 5);  // http, https, ssh, ftp, email
-    CHECK(d["found"].contains("browsers") && d["found"].contains("ssh"));
-    d = core.Handle("detectPrograms", Json::object(), true);
-    bool unchanged = true;
-    for (const auto& e : d["rules"]) {
-        unchanged = unchanged && e["added"].empty() && e["removed"].empty();
-    }
-    CHECK(unchanged);
-    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 17);
     core.Stop();
 }
 
@@ -581,7 +467,6 @@ int wmain() {
         {L"nega tudo", TestBlockAll},
         {L"tradução regra -> filtros", TestTranslation},
         {L"regras padrão", TestDefaultRules},
-        {L"detecção de programas", TestDetection},
         {L"banco SQLite", TestDatabase},
         {L"bloqueios no banco", TestEvents},
         {L"bloqueios: auxiliares", TestEventHelpers},

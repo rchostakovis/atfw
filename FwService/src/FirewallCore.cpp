@@ -2,7 +2,6 @@
 
 #include "Log.h"
 
-#include "fwcommon/DefaultRules.h"
 #include "fwcommon/Guids.h"
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Text.h"
@@ -202,7 +201,7 @@ fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool
             return ListEvents(args);
         }
         if (cmd == "detectPrograms") {
-            return DetectPrograms();
+            throw RequestError("invalid", "detectPrograms ainda não implementado (etapa M5)");
         }
     } catch (const fw::DatabaseError& e) {
         Log(L"erro de banco em {}: {}", fw::FromUtf8(cmd), fw::FromUtf8(e.what()));
@@ -355,88 +354,6 @@ fw::Json FirewallCore::ListEvents(const fw::Json& args) {
         out.push_back(fw::ToJson(e));
     }
     return out;
-}
-
-fw::Json FirewallCore::DetectPrograms() {
-    // A varredura do disco e do registro fica fora do mutex.
-    const std::vector<std::wstring> profiles = fw::UserProfileDirs();
-    std::vector<std::pair<fw::ProgramGroup, std::vector<std::wstring>>> found;
-    fw::Json foundJson = fw::Json::object();
-    for (fw::ProgramGroup group : fw::kProgramGroups) {
-        auto paths = fw::DetectInstalledPrograms(group, profiles);
-        foundJson[fw::ProgramGroupKey(group)] = Strings(paths);
-        found.emplace_back(group, std::move(paths));
-    }
-    const auto detected = [&](fw::ProgramGroup g) {
-        for (const auto& [group, paths] : found) {
-            if (group == g) return paths;
-        }
-        return std::vector<std::wstring>{};
-    };
-
-    std::lock_guard lock(mutex_);
-    const std::vector<fw::Rule> before = db_->LoadRules(false);
-    std::vector<fw::Rule> after = before;
-    const auto changes = fw::ApplyDetectedPrograms(
-        after, detected, [](const std::wstring& path) { return fw::FileExists(path); });
-
-    std::vector<std::wstring> warnings;
-    std::vector<const fw::Rule*> changed;
-    for (const auto& c : changes) {
-        if (!c.Changed()) {
-            continue;
-        }
-        for (const fw::Rule& r : after) {
-            if (r.id == c.ruleId) changed.push_back(&r);
-        }
-        for (const std::wstring& path : c.added) {
-            if (fw::IsUnderProfile(path, profiles)) {
-                warnings.push_back(std::format(
-                    L"regra \"{}\": {} fica numa pasta gravável pelo usuário; outro programa "
-                    L"pode substituí-lo e herdar a permissão",
-                    c.name, path));
-            }
-        }
-    }
-
-    if (!changed.empty()) {
-        ChangeAndApply(
-            [&] {
-                for (const fw::Rule* r : changed) db_->UpdateRule(*r);
-            },
-            [&] {
-                for (const fw::Rule* r : changed) {
-                    for (const fw::Rule& old : before) {
-                        if (old.id == r->id) db_->UpdateRule(old);
-                    }
-                }
-            });
-    }
-
-    fw::Json rulesJson = fw::Json::array();
-    for (const auto& c : changes) {
-        fw::Json rule;
-        for (const fw::Rule& r : after) {
-            if (r.id == c.ruleId) rule = fw::ToJson(r);
-        }
-        rulesJson.push_back({{"group", fw::ProgramGroupKey(c.group)},
-                             {"added", Strings(c.added)},
-                             {"removed", Strings(c.removed)},
-                             {"rule", rule}});
-        if (c.Changed()) {
-            Log(L"detecção: regra {} \"{}\": +{} -{} programas", c.ruleId, c.name, c.added.size(),
-                c.removed.size());
-        }
-    }
-    for (const auto& w : warnings) {
-        Log(L"aviso: {}", w);
-    }
-    Log(L"detecção de programas: {} perfis de usuário, {} regras alteradas", profiles.size(),
-        changed.size());
-    return {{"profiles", Strings(profiles)},
-            {"found", foundJson},
-            {"rules", rulesJson},
-            {"warnings", Strings(warnings)}};
 }
 
 }  // namespace fwsvc

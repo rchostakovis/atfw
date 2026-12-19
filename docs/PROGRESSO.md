@@ -11,15 +11,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M2** — regras no SQLite, por programa e por serviço | ✅ aceita | `b7ec2fd` | [TESTE-M2.md](TESTE-M2.md) |
 | **M3** — registro de bloqueios (eventos de rede) | ✅ aceita | `c2ae4a0`, `2e88379` | [TESTE-M3.md](TESTE-M3.md) |
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
-| **M5** — detecção de programas (`fw detect`) | 🟡 **implementada, falta testar na VM** | — | [TESTE-M5.md](TESTE-M5.md) |
+| M5 — detecção de programas (`fw detect`) | ⬜ | | |
 | M6 — interface WPF | ⬜ | | |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M5.md](TESTE-M5.md) na VM (copiar `fw.exe` **e** `FwService.exe`).
-2. Registrar o resultado no fim do TESTE-M5.md e seguir para a M6 (interface WPF).
+1. M5 — detecção de programas (`fw detect`).
 
 ## O que existe hoje
 
@@ -30,8 +29,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - **FwService**: serviço Windows (`install`, `uninstall`, `console`); dono da WFP e do banco;
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`,
-  `detect`, `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (255 verificações).
+  `test-run` (modo de teste sem serviço), `version`.
+- **FwTests**: testes de unidade sem administrador nem WFP (211 verificações).
 - **FwUI**: só a janela provisória (WPF, .NET 10).
 
 ## Decisões tomadas
@@ -47,9 +46,6 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Alvo mínimo | **Windows 10 1809** (`NTDDI_WIN10_RS5`) | exigido por `FwpmNetEventSubscribe4` |
 | Runtime C++ | **estático** (`/MT`, triplet `x64-windows-static`) | um `msvcp140.dll` antigo na VM derrubava o `fw.exe` (M3) |
 | vcpkg | clone git (`VCPKG_ROOT` ou `C:\vcpkg`) com `builtin-baseline` | o vcpkg do VS não é clone e o git da máquina tem erro de SSL |
-| `fw detect` | **acrescenta** os encontrados e **retira** só caminhos inexistentes; não mexe em serviço/"qualquer" nem em regras do usuário | não perder programas acrescentados à mão |
-| Onde detectar | Program Files (x64/x86), `AppData\Local` de **cada perfil** (registro `ProfileList`) e App Paths do HKLM | o serviço roda como SYSTEM: `%LocalAppData%` seria o do sistema |
-| Pastas com versão na detecção | componente `*` no candidato (ex.: `Opera\*\opera.exe`); `fw detect` troca o caminho velho pelo novo | o `opera.exe` da raiz é só o inicializador |
 | Retenção de eventos | provisório: últimos 100.000 | SPEC 14 ainda em aberto |
 | Coleta de eventos da WFP | liga se estiver desligada e restaura ao parar | é uma opção global da máquina |
 
