@@ -134,3 +134,11 @@ Aba **Regras**: exclua `msedge — web`, `msedge — web (QUIC)` e `curl — web
 - Se o aviso apareceu e se o fluxo Liberar → UAC → página carrega funcionou (passo 2).
 - Qualquer passo com resultado diferente do esperado (uma captura de tela ajuda).
 - Se algo falhar no serviço: `type C:\ProgramData\Firewall\service.log` (prompt A).
+
+## Resultado — 2026-12-19
+
+**M6b aceita.** VM Windows x64: todos os passos do roteiro passaram, com o resultado esperado
+(FwUI sem elevação na bandeja; aviso do Edge → Liberar → UAC → página carrega, com as regras web e QUIC;
+"Não liberar" do curl sem repetir aviso; "Decidir depois"; liberar a partir da lista de negados; UAC
+recusado sem mudança; confirmação ao desativar regra de sistema; ping do System sem aviso; reconexão
+depois de parar e iniciar o serviço; bandeja, instância única e início com o Windows).

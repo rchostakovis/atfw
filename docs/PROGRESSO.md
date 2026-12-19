@@ -13,15 +13,13 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
-| **M6b** — FwUI: aviso de bloqueio + telas | 🟡 **implementada, falta testar na VM** | — | [TESTE-M6b.md](TESTE-M6b.md) |
+| **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M6b.md](TESTE-M6b.md) na VM. Copiar também o `FwUI.exe` publicado
-   (`bin\x64\Release\FwUI-publish\FwUI.exe`, autocontido; gerado pelo `dotnet publish` do README).
-2. Registrar o resultado no fim do TESTE-M6b.md e seguir para a M7 (persistência, filtro de boot, `fw panic`).
+1. M7 — persistência (filtros persistentes), filtro de boot, reconciliação ao iniciar e `fw panic` (SPEC 5.5, 9.3, 11).
 
 ## O que existe hoje
 
