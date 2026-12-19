@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using FwUI.Localization;
 using FwUI.Services;
 
 namespace FwUI.Model;
@@ -8,9 +9,9 @@ public sealed record ProgramRef(string Kind, string Path, string ServiceName)
 {
     public string Label => Kind switch
     {
-        "any" => "qualquer programa",
+        "any" => Loc.T("Prog_Any"),
         "path" => Path,
-        "service" => "serviço " + ServiceName,
+        "service" => Loc.T("Prog_Service", ServiceName),
         "system" => "System",
         _ => Kind,
     };
@@ -75,17 +76,17 @@ public sealed class RuleItem
         get
         {
             var parts = new List<string>();
-            if (RemotePorts.Length > 0) parts.Add("remota " + RemotePorts);
-            if (LocalPorts.Length > 0) parts.Add("local " + LocalPorts);
-            if (IcmpTypes.Length > 0) parts.Add("tipos " + IcmpTypes);
-            if (RemoteAddresses.Length > 0) parts.Add("para " + RemoteAddresses);
+            if (RemotePorts.Length > 0) parts.Add(Loc.T("Ports_Remote", RemotePorts));
+            if (LocalPorts.Length > 0) parts.Add(Loc.T("Ports_Local", LocalPorts));
+            if (IcmpTypes.Length > 0) parts.Add(Loc.T("Ports_Types", IcmpTypes));
+            if (RemoteAddresses.Length > 0) parts.Add(Loc.T("Ports_To", RemoteAddresses));
             if (LoopbackOnly) parts.Add("loopback");
             return string.Join("; ", parts);
         }
     }
 
     public string ProgramsLabel => Programs.Count == 0
-        ? "(nenhum programa: regra sem efeito)"
+        ? Loc.T("Programs_None")
         : string.Join("\n", Programs.Select(p => p.Label));
 }
 
@@ -129,15 +130,17 @@ public sealed class BlockEventItem
         }
     }
 
-    /// <summary>Frase do aviso: "conectar a 93.184.215.14:443 (TCP)".</summary>
+    private string OnPort => IsIcmp ? "" : Loc.T("Attempt_OnPort", LocalPort);
+
+    /// <summary>Frase do aviso: "connect to 93.184.215.14:443 (TCP)".</summary>
     public string Attempt => Direction == "in"
-        ? $"receber conexão {Fmt.ProtocolName(Protocol)} de {RemoteAddress}" + (IsIcmp ? "" : $" na porta {LocalPort}")
-        : $"conectar a {RemoteEndpoint} ({Fmt.ProtocolName(Protocol)})";
+        ? Loc.T("Attempt_In", Fmt.ProtocolName(Protocol), RemoteAddress) + OnPort
+        : Loc.T("Attempt_Out", RemoteEndpoint, Fmt.ProtocolName(Protocol));
 
     /// <summary>Descrição curta do que foi bloqueado.</summary>
     public string What => Direction == "in"
-        ? $"entrada {Fmt.ProtocolName(Protocol)} de {RemoteEndpoint}" + (IsIcmp ? "" : $" na porta {LocalPort}")
-        : $"saída {Fmt.ProtocolName(Protocol)} para {RemoteEndpoint}";
+        ? Loc.T("What_In", Fmt.ProtocolName(Protocol), RemoteEndpoint) + OnPort
+        : Loc.T("What_Out", Fmt.ProtocolName(Protocol), RemoteEndpoint);
 }
 
 /// <summary>Programa que recebeu "Não liberar" (Protocol.cpp: ToJson(DeniedProgram)).</summary>

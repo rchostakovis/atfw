@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows;
+using FwUI.Localization;
 
 namespace FwUI.Services;
 
@@ -35,7 +36,8 @@ public static class Elevation
             return Apply(array) == 0;
         }
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(array.ToJsonString()));
-        var arguments = "--apply " + payload;
+        // A cópia elevada pode ler outro HKCU (outro administrador): leva o idioma junto.
+        var arguments = "--lang " + Loc.Instance.Language + " --apply " + payload;
         var pipe = Environment.GetEnvironmentVariable("ATFW_PIPE");
         if (!string.IsNullOrWhiteSpace(pipe))
         {
@@ -76,7 +78,7 @@ public static class Elevation
         }
         if (requests is null)
         {
-            MessageBox.Show("Pedido inválido.", "Firewall", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Loc.T("Apply_InvalidRequest"), "Firewall", MessageBoxButton.OK, MessageBoxImage.Error);
             return 2;
         }
         return Apply(requests);
@@ -96,17 +98,17 @@ public static class Elevation
                 var args = request?["args"] as JsonObject ?? new JsonObject();
                 var result = client.Request(cmd, args);
                 done++;
-                notes.AddRange(Json.Strings(result, "warnings").Select(w => "Aviso: " + w));
+                notes.AddRange(Json.Strings(result, "warnings").Select(w => Loc.T("Status_Warning", w)));
                 notes.AddRange(Json.Strings(result, "undenied")
-                                   .Select(p => "Retirado da lista de negados: " + p));
+                                   .Select(p => Loc.T("Apply_Undenied", p)));
             }
         }
         catch (ServiceException ex)
         {
-            var text = "Não foi possível gravar a alteração:\n\n" + ex.Message;
+            var text = Loc.T("Apply_Failed", ex.Message);
             if (done > 0)
             {
-                text += $"\n\n({done} de {requests.Count} alterações já tinham sido gravadas.)";
+                text += "\n\n" + Loc.T("Apply_Partial", done, requests.Count);
             }
             MessageBox.Show(text, "Firewall", MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;

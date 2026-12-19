@@ -1,4 +1,5 @@
 using System.Windows;
+using FwUI.Localization;
 using FwUI.Model;
 using FwUI.Services;
 using Forms = System.Windows.Forms;
@@ -14,6 +15,7 @@ namespace FwUI;
 ///   FwUI.exe --tray          só na bandeja (início com o Windows)
 ///   FwUI.exe --apply &lt;b64&gt;   cópia elevada que grava uma alteração (Elevation) e sai
 ///   --pipe &lt;nome&gt;            outro pipe (desenvolvimento; o mesmo que ATFW_PIPE)
+///   --lang &lt;código&gt;          idioma só desta execução (en, pt-BR, es); a cópia elevada recebe o da interface
 /// </summary>
 public partial class App : Application
 {
@@ -25,6 +27,9 @@ public partial class App : Application
     private RegisteredWaitHandle? _showWait;
     private Forms.NotifyIcon? _tray;
     private MainWindow? _main;
+    private Forms.ToolStripItem? _trayOpen;
+    private Forms.ToolStripItem? _trayExit;
+    private bool _connected;
 
     public Notifier Notifier { get; } = new();
     public EventSubscription Subscription { get; } = new();
@@ -40,6 +45,10 @@ public partial class App : Application
         {
             Environment.SetEnvironmentVariable("ATFW_PIPE", args[pipe + 1]);
         }
+
+        // Idioma: o escolhido na aba Status (padrão: inglês); --lang vale só para esta execução.
+        var lang = Array.IndexOf(args, "--lang");
+        Loc.Instance.SetLanguage(lang >= 0 && lang + 1 < args.Length ? args[lang + 1] : Loc.Saved(), save: false);
 
         var apply = Array.IndexOf(args, "--apply");
         if (apply >= 0)
@@ -70,6 +79,7 @@ public partial class App : Application
         CreateTray();
         _main = new MainWindow(this);
         Notifier.DecisionMade += () => _ = _main.RefreshCurrentAsync();
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
         Subscription.EventReceived += ev => Dispatcher.BeginInvoke(() => OnBlock(ev));
         Subscription.ConnectionChanged += connected => Dispatcher.BeginInvoke(() => SetTrayState(connected));
         Subscription.Start();
@@ -105,9 +115,9 @@ public partial class App : Application
     private void CreateTray()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Abrir", null, (_, _) => ShowMain());
+        _trayOpen = menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => ShowMain());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Sair", null, (_, _) => ExitApp());
+        _trayExit = menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => ExitApp());
         _tray = new Forms.NotifyIcon
         {
             Icon = System.Drawing.SystemIcons.Shield,
@@ -121,12 +131,19 @@ public partial class App : Application
 
     private void SetTrayState(bool connected)
     {
+        _connected = connected;
         if (_tray is not null)
         {
-            _tray.Text = connected
-                ? "Another Tiny Firewall: ativo"
-                : "Another Tiny Firewall: sem conexão com o serviço";
+            _tray.Text = Loc.T(connected ? "Tray_Active" : "Tray_NoService");
         }
+    }
+
+    private void OnLanguageChanged()
+    {
+        if (_trayOpen is not null) _trayOpen.Text = Loc.T("Tray_Open");
+        if (_trayExit is not null) _trayExit.Text = Loc.T("Tray_Exit");
+        SetTrayState(_connected);
+        Notifier.RefreshTexts();
     }
 
     private async void ShowMain()

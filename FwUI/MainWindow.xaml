@@ -1,6 +1,7 @@
 <Window x:Class="FwUI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:FwUI.Localization"
         Title="Another Tiny Firewall" Height="600" Width="1040" MinHeight="400" MinWidth="700"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
@@ -29,14 +30,14 @@
         </StatusBar>
         <TabControl x:Name="Tabs" Margin="8" SelectionChanged="OnTabChanged">
 
-            <TabItem Header="Regras" x:Name="RulesTab">
+            <TabItem Header="{l:Tr Tab_Rules}" x:Name="RulesTab">
                 <DockPanel Margin="8">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                        <Button Content="Ativar / desativar" Click="OnToggleRule" />
-                        <Button Content="Nova regra…" Click="OnNewRule" />
-                        <Button Content="Alterar…" Click="OnEditRule" />
-                        <Button Content="Excluir" Click="OnDeleteRule" />
-                        <Button Content="Atualizar" Click="OnRefresh" />
+                        <Button Content="{l:Tr Btn_ToggleRule}" Click="OnToggleRule" />
+                        <Button Content="{l:Tr Btn_NewRule}" Click="OnNewRule" />
+                        <Button Content="{l:Tr Btn_Edit}" Click="OnEditRule" />
+                        <Button Content="{l:Tr Btn_Delete}" Click="OnDeleteRule" />
+                        <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />
                     </StackPanel>
                     <DataGrid x:Name="RulesGrid" MouseDoubleClick="OnEditRule">
                         <DataGrid.GroupStyle>
@@ -49,73 +50,77 @@
                             </GroupStyle>
                         </DataGrid.GroupStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Ativa" Binding="{Binding EnabledLabel}" Width="45" />
-                            <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="40" />
-                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="200" />
-                            <DataGridTextColumn Header="Direção" Binding="{Binding DirectionLabel}" Width="70" />
-                            <DataGridTextColumn Header="Protocolo" Binding="{Binding ProtocolLabel}" Width="75" />
-                            <DataGridTextColumn Header="Portas e endereços" Binding="{Binding PortsLabel}" Width="210"
+                            <DataGridTextColumn Header="{l:Tr Col_Enabled}" Binding="{Binding EnabledLabel}" Width="45" />
+                            <DataGridTextColumn Header="{l:Tr Col_Id}" Binding="{Binding Id}" Width="40" />
+                            <DataGridTextColumn Header="{l:Tr Col_Name}" Binding="{Binding Name}" Width="200" />
+                            <DataGridTextColumn Header="{l:Tr Col_Direction}" Binding="{Binding DirectionLabel}" Width="70" />
+                            <DataGridTextColumn Header="{l:Tr Col_Protocol}" Binding="{Binding ProtocolLabel}" Width="75" />
+                            <DataGridTextColumn Header="{l:Tr Col_PortsAddresses}" Binding="{Binding PortsLabel}" Width="210"
                                                 ElementStyle="{StaticResource Wrap}" />
                             <!-- Sem largura "*": com agrupamento, o DataGrid encolhe todas as colunas. -->
-                            <DataGridTextColumn Header="Programas" Binding="{Binding ProgramsLabel}" Width="380"
+                            <DataGridTextColumn Header="{l:Tr Col_Programs}" Binding="{Binding ProgramsLabel}" Width="380"
                                                 ElementStyle="{StaticResource Wrap}" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="Programas negados" x:Name="DeniedTab">
+            <TabItem Header="{l:Tr Tab_Denied}" x:Name="DeniedTab">
                 <DockPanel Margin="8">
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="Gray" Margin="0,0,0,6"
-                               Text="Programas que receberam &quot;Não liberar&quot;: continuam bloqueados e não geram mais aviso." />
+                               Text="{l:Tr Denied_Help}" />
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                        <Button Content="Liberar…" Click="OnAllowDenied" />
-                        <Button Content="Remover da lista" Click="OnUndeny" />
-                        <Button Content="Atualizar" Click="OnRefresh" />
+                        <Button Content="{l:Tr Btn_AllowEllipsis}" Click="OnAllowDenied" />
+                        <Button Content="{l:Tr Btn_RemoveFromList}" Click="OnUndeny" />
+                        <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />
                     </StackPanel>
                     <DataGrid x:Name="DeniedGrid" MouseDoubleClick="OnAllowDenied">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Programa" Binding="{Binding Path}" Width="*" />
-                            <DataGridTextColumn Header="Negado em" Binding="{Binding DeniedAtLabel}" Width="140" />
-                            <DataGridTextColumn Header="Bloqueios desde então" Binding="{Binding BlockedSince}" Width="140" />
-                            <DataGridTextColumn Header="Último bloqueio" Binding="{Binding LastBlockedLabel}" Width="140" />
+                            <DataGridTextColumn Header="{l:Tr Col_Program}" Binding="{Binding Path}" Width="*" />
+                            <DataGridTextColumn Header="{l:Tr Col_DeniedAt}" Binding="{Binding DeniedAtLabel}" Width="140" />
+                            <DataGridTextColumn Header="{l:Tr Col_BlockedSince}" Binding="{Binding BlockedSince}" Width="140" />
+                            <DataGridTextColumn Header="{l:Tr Col_LastBlock}" Binding="{Binding LastBlockedLabel}" Width="140" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="Bloqueios" x:Name="BlocksTab">
+            <TabItem Header="{l:Tr Tab_Blocks}" x:Name="BlocksTab">
                 <DockPanel Margin="8">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
-                        <Button Content="Permitir…" Click="OnAllowBlock" />
-                        <Button Content="Não liberar" Click="OnDenyBlock" />
-                        <Button Content="Atualizar" Click="OnRefresh" />
+                        <Button Content="{l:Tr Btn_AllowBlock}" Click="OnAllowBlock" />
+                        <Button Content="{l:Tr Btn_DontAllow}" Click="OnDenyBlock" />
+                        <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />
                     </StackPanel>
                     <DataGrid x:Name="BlocksGrid" MouseDoubleClick="OnAllowBlock">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Programa" Binding="{Binding Program}" Width="150" />
-                            <DataGridTextColumn Header="Direção" Binding="{Binding DirectionLabel}" Width="65" />
-                            <DataGridTextColumn Header="Protocolo" Binding="{Binding Protocol}" Width="70" />
-                            <DataGridTextColumn Header="Destino" Binding="{Binding Destination}" Width="230" />
-                            <DataGridTextColumn Header="Vezes" Binding="{Binding Count}" Width="55" />
-                            <DataGridTextColumn Header="Último" Binding="{Binding LastLabel}" Width="130" />
-                            <DataGridTextColumn Header="" Binding="{Binding DeniedLabel}" Width="60" />
-                            <DataGridTextColumn Header="Caminho" Binding="{Binding AppPath}" Width="*" />
+                            <DataGridTextColumn Header="{l:Tr Col_Program}" Binding="{Binding Program}" Width="150" />
+                            <DataGridTextColumn Header="{l:Tr Col_Direction}" Binding="{Binding DirectionLabel}" Width="65" />
+                            <DataGridTextColumn Header="{l:Tr Col_Protocol}" Binding="{Binding Protocol}" Width="70" />
+                            <DataGridTextColumn Header="{l:Tr Col_Destination}" Binding="{Binding Destination}" Width="230" />
+                            <DataGridTextColumn Header="{l:Tr Col_Count}" Binding="{Binding Count}" Width="55" />
+                            <DataGridTextColumn Header="{l:Tr Col_Last}" Binding="{Binding LastLabel}" Width="130" />
+                            <DataGridTextColumn Header="" Binding="{Binding DeniedLabel}" Width="75" />
+                            <DataGridTextColumn Header="{l:Tr Col_Path}" Binding="{Binding AppPath}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="Status" x:Name="StatusTab">
+            <TabItem Header="{l:Tr Tab_Status}" x:Name="StatusTab">
                 <StackPanel Margin="12">
                     <TextBlock x:Name="StatusDetails" FontFamily="Consolas" TextWrapping="Wrap" />
                     <CheckBox x:Name="NotifyBox" Margin="0,16,0,0" IsChecked="True"
-                              Content="Mostrar avisos de bloqueio (Liberar / Não liberar)"
+                              Content="{l:Tr Opt_Notify}"
                               Click="OnNotifyChanged" />
                     <CheckBox x:Name="AutostartBox" Margin="0,8,0,0"
-                              Content="Iniciar com o Windows (na bandeja), para este usuário"
+                              Content="{l:Tr Opt_Autostart}"
                               Click="OnAutostartChanged" />
-                    <Button Content="Atualizar" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnRefresh" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="{l:Tr Opt_Language}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="LanguageBox" MinWidth="170" SelectionChanged="OnLanguageChanged" />
+                    </StackPanel>
+                    <Button Content="{l:Tr Btn_Refresh}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnRefresh" />
                 </StackPanel>
             </TabItem>
         </TabControl>

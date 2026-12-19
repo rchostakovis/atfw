@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado a partir de uma tabela única (en, pt-BR, es): mantenha as três versões com as mesmas chaves. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Tray_Open" xml:space="preserve"><value>Abrir</value></data>
+  <data name="Tray_Exit" xml:space="preserve"><value>Salir</value></data>
+  <data name="Tray_Active" xml:space="preserve"><value>Another Tiny Firewall: activo</value></data>
+  <data name="Tray_NoService" xml:space="preserve"><value>Another Tiny Firewall: sin conexión con el servicio</value></data>
+  <data name="Btn_Refresh" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="Btn_AllowEllipsis" xml:space="preserve"><value>Permitir…</value></data>
+  <data name="Btn_DontAllow" xml:space="preserve"><value>No permitir</value></data>
+  <data name="Btn_DecideLater" xml:space="preserve"><value>Decidir después</value></data>
+  <data name="Tab_Rules" xml:space="preserve"><value>Reglas</value></data>
+  <data name="Btn_ToggleRule" xml:space="preserve"><value>Activar / desactivar</value></data>
+  <data name="Btn_NewRule" xml:space="preserve"><value>Nueva regla…</value></data>
+  <data name="Btn_Edit" xml:space="preserve"><value>Modificar…</value></data>
+  <data name="Btn_Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Col_Enabled" xml:space="preserve"><value>Activa</value></data>
+  <data name="Col_Id" xml:space="preserve"><value>Id</value></data>
+  <data name="Col_Name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Col_Direction" xml:space="preserve"><value>Dirección</value></data>
+  <data name="Col_Protocol" xml:space="preserve"><value>Protocolo</value></data>
+  <data name="Col_PortsAddresses" xml:space="preserve"><value>Puertos y direcciones</value></data>
+  <data name="Col_Programs" xml:space="preserve"><value>Programas</value></data>
+  <data name="Tab_Denied" xml:space="preserve"><value>Programas denegados</value></data>
+  <data name="Denied_Help" xml:space="preserve"><value>Programas que recibieron "No permitir": siguen bloqueados y ya no generan avisos.</value></data>
+  <data name="Btn_RemoveFromList" xml:space="preserve"><value>Quitar de la lista</value></data>
+  <data name="Col_Program" xml:space="preserve"><value>Programa</value></data>
+  <data name="Col_DeniedAt" xml:space="preserve"><value>Denegado el</value></data>
+  <data name="Col_BlockedSince" xml:space="preserve"><value>Bloqueos desde entonces</value></data>
+  <data name="Col_LastBlock" xml:space="preserve"><value>Último bloqueo</value></data>
+  <data name="Tab_Blocks" xml:space="preserve"><value>Bloqueos</value></data>
+  <data name="Btn_AllowBlock" xml:space="preserve"><value>Permitir…</value></data>
+  <data name="Col_Destination" xml:space="preserve"><value>Destino</value></data>
+  <data name="Col_Count" xml:space="preserve"><value>Veces</value></data>
+  <data name="Col_Last" xml:space="preserve"><value>Último</value></data>
+  <data name="Col_Path" xml:space="preserve"><value>Ruta</value></data>
+  <data name="Tab_Status" xml:space="preserve"><value>Estado</value></data>
+  <data name="Opt_Notify" xml:space="preserve"><value>Mostrar avisos de bloqueo (Permitir / No permitir)</value></data>
+  <data name="Opt_Autostart" xml:space="preserve"><value>Iniciar con Windows (en la bandeja), para este usuario</value></data>
+  <data name="Opt_Language" xml:space="preserve"><value>Idioma:</value></data>
+  <data name="Status_Service" xml:space="preserve"><value>Servicio:</value></data>
+  <data name="Status_Rules" xml:space="preserve"><value>Reglas:</value></data>
+  <data name="Status_Filters" xml:space="preserve"><value>Filtros WFP:</value></data>
+  <data name="Status_Blocks" xml:space="preserve"><value>Bloqueos:</value></data>
+  <data name="Status_ServiceNotRunning" xml:space="preserve"><value>no está en ejecución. La red NO está protegida por el firewall.</value></data>
+  <data name="Status_ServiceRunning" xml:space="preserve"><value>en ejecución (versión {0}, desde {1})</value></data>
+  <data name="Status_RulesValue" xml:space="preserve"><value>{0} activas de {1}</value></data>
+  <data name="Status_FiltersValue" xml:space="preserve"><value>{0} de bloqueo + {1} de permiso</value></data>
+  <data name="Status_FiltersNone" xml:space="preserve"><value>ninguno (servicio en modo de prueba sin WFP)</value></data>
+  <data name="Status_BlocksValue" xml:space="preserve"><value>{0} registrados</value></data>
+  <data name="Status_Receiving" xml:space="preserve"><value>Avisos de bloqueo: recibiendo del servicio.</value></data>
+  <data name="Status_NoConnection" xml:space="preserve"><value>Avisos de bloqueo: sin conexión con el servicio.</value></data>
+  <data name="Status_Warning" xml:space="preserve"><value>Advertencia: {0}</value></data>
+  <data name="Msg_SelectRule" xml:space="preserve"><value>Seleccione una regla.</value></data>
+  <data name="Msg_SelectProgram" xml:space="preserve"><value>Seleccione un programa.</value></data>
+  <data name="Msg_SelectBlock" xml:space="preserve"><value>Seleccione un bloqueo.</value></data>
+  <data name="Msg_DisableSystemRule" xml:space="preserve"><value>"{0}" es una regla del sistema. Desactivarla puede cortar la red de este equipo.&#10;&#10;¿Desactivarla de todos modos?</value></data>
+  <data name="Msg_BuiltinToggleOnly" xml:space="preserve"><value>Las reglas que vienen con el firewall solo se pueden activar o desactivar.</value></data>
+  <data name="Msg_BuiltinNoDelete" xml:space="preserve"><value>Las reglas que vienen con el firewall no se pueden eliminar; desactívelas.</value></data>
+  <data name="Msg_DeleteRule" xml:space="preserve"><value>¿Eliminar la regla "{0}"?</value></data>
+  <data name="Msg_Undenied" xml:space="preserve"><value>Quitado de la lista: el próximo bloqueo volverá a generar un aviso.</value></data>
+  <data name="Msg_UnknownProgramCantDeny" xml:space="preserve"><value>Programa desconocido: no se puede denegar.</value></data>
+  <data name="Msg_Denied" xml:space="preserve"><value>{0} denegado: sigue bloqueado y ya no genera avisos.</value></data>
+  <data name="Msg_AutostartFailed" xml:space="preserve"><value>No se pudo cambiar el inicio automático: {0}</value></data>
+  <data name="Msg_DenyFailed" xml:space="preserve"><value>No se pudo denegar el programa:&#10;&#10;{0}</value></data>
+  <data name="Dir_Out" xml:space="preserve"><value>salida</value></data>
+  <data name="Dir_In" xml:space="preserve"><value>entrada</value></data>
+  <data name="Dir_Both" xml:space="preserve"><value>ambas</value></data>
+  <data name="Proto_Any" xml:space="preserve"><value>cualquiera</value></data>
+  <data name="Cat_System" xml:space="preserve"><value>Sistema</value></data>
+  <data name="Cat_Default" xml:space="preserve"><value>Predeterminadas</value></data>
+  <data name="Cat_Catalog" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Cat_User" xml:space="preserve"><value>Usuario</value></data>
+  <data name="Program_Unknown" xml:space="preserve"><value>(programa desconocido)</value></data>
+  <data name="Prog_Any" xml:space="preserve"><value>cualquier programa</value></data>
+  <data name="Prog_Service" xml:space="preserve"><value>servicio {0}</value></data>
+  <data name="Programs_None" xml:space="preserve"><value>(ningún programa: la regla no tiene efecto)</value></data>
+  <data name="Ports_Remote" xml:space="preserve"><value>remoto {0}</value></data>
+  <data name="Ports_Local" xml:space="preserve"><value>local {0}</value></data>
+  <data name="Ports_Types" xml:space="preserve"><value>tipos {0}</value></data>
+  <data name="Ports_To" xml:space="preserve"><value>hacia {0}</value></data>
+  <data name="Label_Denied" xml:space="preserve"><value>denegado</value></data>
+  <data name="Dest_From" xml:space="preserve"><value>desde {0}</value></data>
+  <data name="Dest_LocalPortFrom" xml:space="preserve"><value>puerto local {0}, desde {1}</value></data>
+  <data name="Attempt_In" xml:space="preserve"><value>recibir una conexión {0} desde {1}</value></data>
+  <data name="Attempt_OnPort" xml:space="preserve"><value> en el puerto {0}</value></data>
+  <data name="Attempt_Out" xml:space="preserve"><value>conectarse a {0} ({1})</value></data>
+  <data name="What_In" xml:space="preserve"><value>entrada {0} desde {1}</value></data>
+  <data name="What_Out" xml:space="preserve"><value>salida {0} hacia {1}</value></data>
+  <data name="Sugg_PassiveFtp" xml:space="preserve"><value>FTP pasivo</value></data>
+  <data name="Sugg_Email" xml:space="preserve"><value>correo</value></data>
+  <data name="Sugg_Network" xml:space="preserve"><value>red</value></data>
+  <data name="Notice_Title" xml:space="preserve"><value>Conexión bloqueada</value></data>
+  <data name="Notice_Tried" xml:space="preserve"><value>Intentó {0}.</value></data>
+  <data name="Notice_Attempts" xml:space="preserve"><value>{0} intentos bloqueados.</value></data>
+  <data name="Notice_Waiting" xml:space="preserve"><value>+{0} en espera</value></data>
+  <data name="Wiz_Title" xml:space="preserve"><value>Regla del firewall</value></data>
+  <data name="Wiz_Name" xml:space="preserve"><value>Nombre:</value></data>
+  <data name="Wiz_Program" xml:space="preserve"><value>Programa:</value></data>
+  <data name="Wiz_File" xml:space="preserve"><value>Archivo (.exe)</value></data>
+  <data name="Wiz_Browse" xml:space="preserve"><value>Examinar…</value></data>
+  <data name="Wiz_Service" xml:space="preserve"><value>Servicio de Windows (nombre corto, p. ej.: wuauserv)</value></data>
+  <data name="Wiz_AnyProgram" xml:space="preserve"><value>Cualquier programa (no recomendado)</value></data>
+  <data name="Wiz_Direction" xml:space="preserve"><value>Dirección:</value></data>
+  <data name="Wiz_DirOut" xml:space="preserve"><value>Salida (este equipo → red)</value></data>
+  <data name="Wiz_DirIn" xml:space="preserve"><value>Entrada (red → este equipo)</value></data>
+  <data name="Wiz_DirBoth" xml:space="preserve"><value>Ambas</value></data>
+  <data name="Wiz_Protocol" xml:space="preserve"><value>Protocolo:</value></data>
+  <data name="Wiz_TcpUdp" xml:space="preserve"><value>TCP y UDP</value></data>
+  <data name="Wiz_ProtoAny" xml:space="preserve"><value>Cualquiera</value></data>
+  <data name="Wiz_RemotePorts" xml:space="preserve"><value>Puertos remotos:</value></data>
+  <data name="Wiz_IcmpTypes" xml:space="preserve"><value>Tipos ICMP:</value></data>
+  <data name="Wiz_LocalPorts" xml:space="preserve"><value>Puertos locales:</value></data>
+  <data name="Wiz_RemoteAddresses" xml:space="preserve"><value>Direcciones remotas:</value></data>
+  <data name="Wiz_Quic" xml:space="preserve"><value>Permitir también UDP 443 (HTTP/3, QUIC): crea una segunda regla</value></data>
+  <data name="Wiz_FormatHelp" xml:space="preserve"><value>Puertos: 443 | 80, 443 | 1024-65535; vacío = cualquiera. Direcciones: 10.0.0.0/8, 192.168.1.10; vacío = cualquiera.</value></data>
+  <data name="Wiz_Allow" xml:space="preserve"><value>Permitir</value></data>
+  <data name="Wiz_Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Wiz_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Wiz_NewTitle" xml:space="preserve"><value>Nueva regla</value></data>
+  <data name="Wiz_NewIntro" xml:space="preserve"><value>Permita que un programa use la red. Solo pasa lo que esté en esta regla.</value></data>
+  <data name="Wiz_AllowTitle" xml:space="preserve"><value>Permitir programa</value></data>
+  <data name="Wiz_FromEventIntro" xml:space="preserve"><value>{0} fue bloqueado: {1}.&#10;Revise la sugerencia de abajo y haga clic en Permitir.</value></data>
+  <data name="Wiz_SvchostIntro" xml:space="preserve"><value>El bloqueo vino de un servicio de Windows (svchost.exe): indique el nombre del servicio.</value></data>
+  <data name="Wiz_EditTitle" xml:space="preserve"><value>Modificar regla</value></data>
+  <data name="Wiz_EditIntro" xml:space="preserve"><value>Modificando la regla {0}.</value></data>
+  <data name="Wiz_BrowseFilter" xml:space="preserve"><value>Programas (*.exe)|*.exe|Todos los archivos|*.*</value></data>
+  <data name="Wiz_BrowseTitle" xml:space="preserve"><value>Elija el programa</value></data>
+  <data name="Wiz_WarnAny" xml:space="preserve"><value>La regla vale para CUALQUIER programa: cualquiera, incluso un malware, podrá usar estos puertos.</value></data>
+  <data name="Wiz_WarnNotFound" xml:space="preserve"><value>Archivo no encontrado: la regla no tendrá efecto mientras no exista.</value></data>
+  <data name="Wiz_WarnWritable" xml:space="preserve"><value>El programa está en una carpeta que el usuario puede modificar (perfil, Descargas, Temp): otro programa puede reemplazarlo y heredar este permiso.</value></data>
+  <data name="Wiz_NeedName" xml:space="preserve"><value>Dé un nombre a la regla.</value></data>
+  <data name="Wiz_NeedPath" xml:space="preserve"><value>Indique la ruta del programa.</value></data>
+  <data name="Wiz_NeedService" xml:space="preserve"><value>Indique el nombre del servicio.</value></data>
+  <data name="Apply_InvalidRequest" xml:space="preserve"><value>Solicitud no válida.</value></data>
+  <data name="Apply_Undenied" xml:space="preserve"><value>Quitado de la lista de denegados: {0}</value></data>
+  <data name="Apply_Failed" xml:space="preserve"><value>No se pudo guardar el cambio:&#10;&#10;{0}</value></data>
+  <data name="Apply_Partial" xml:space="preserve"><value>({0} de {1} cambios ya se habían guardado.)</value></data>
+  <data name="Err_ServiceNotRunning" xml:space="preserve"><value>El servicio del firewall (FwService) no está en ejecución.</value></data>
+  <data name="Err_ConnectionClosed" xml:space="preserve"><value>El servicio cerró la conexión.</value></data>
+  <data name="Err_Unknown" xml:space="preserve"><value>error desconocido en el servicio</value></data>
+  <data name="Err_InvalidResponse" xml:space="preserve"><value>Respuesta no válida del servicio.</value></data>
+</root>

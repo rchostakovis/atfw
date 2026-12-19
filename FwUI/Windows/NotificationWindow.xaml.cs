@@ -1,4 +1,5 @@
 using System.Windows;
+using FwUI.Localization;
 using FwUI.Model;
 
 namespace FwUI.Windows;
@@ -31,9 +32,9 @@ public partial class NotificationWindow : Window
         var e = notice.Last;
         ProgramName.Text = Fmt.FileName(e.AppPath);
         ProgramPath.Text = e.AppPath;
-        Details.Text = $"Tentou {e.Attempt}." +
-                       (notice.Count > 1 ? $"\n{notice.Count} tentativas bloqueadas." : "");
-        Queue.Text = waiting > 0 ? $"+{waiting} aguardando" : "";
+        Details.Text = Loc.T("Notice_Tried", e.Attempt) +
+                       (notice.Count > 1 ? "\n" + Loc.T("Notice_Attempts", notice.Count) : "");
+        Queue.Text = waiting > 0 ? Loc.T("Notice_Waiting", waiting) : "";
         if (!IsVisible)
         {
             Show();

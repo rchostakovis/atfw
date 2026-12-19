@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using FwUI.Localization;
 
 namespace FwUI.Model;
 
@@ -22,11 +23,11 @@ public sealed class BlockGroup(BlockEventItem first) : INotifyPropertyChanged
     public string DirectionLabel => Fmt.DirectionLabel(Last.Direction);
     public string Protocol => Fmt.ProtocolName(Last.Protocol);
     public string Destination => Last.Direction == "in"
-        ? (Last.IsIcmp ? $"de {Last.RemoteAddress}" : $"porta local {Last.LocalPort}, de {Last.RemoteAddress}")
+        ? (Last.IsIcmp ? Loc.T("Dest_From", Last.RemoteAddress) : Loc.T("Dest_LocalPortFrom", Last.LocalPort, Last.RemoteAddress))
         : Last.RemoteEndpoint;
     public string LastTime => Last.Time;  // ISO: ordena como texto
     public string LastLabel => Fmt.LocalTime(Last.Time);
-    public string DeniedLabel => Last.Denied ? "negado" : "";
+    public string DeniedLabel => Last.Denied ? Loc.T("Label_Denied") : "";
 
     public void Add(BlockEventItem e)
     {

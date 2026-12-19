@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using FwUI.Localization;
 
 namespace FwUI.Model;
 
@@ -14,7 +15,7 @@ public static class Fmt
         }
         return DateTimeOffset.TryParse(isoUtc, CultureInfo.InvariantCulture,
                                        DateTimeStyles.AssumeUniversal, out var t)
-            ? t.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)
+            ? t.ToLocalTime().ToString("G", Loc.Instance.Culture)
             : isoUtc;
     }
 
@@ -29,15 +30,15 @@ public static class Fmt
 
     public static string DirectionLabel(string direction) => direction switch
     {
-        "out" => "saída",
-        "in" => "entrada",
-        "both" => "ambas",
+        "out" => Loc.T("Dir_Out"),
+        "in" => Loc.T("Dir_In"),
+        "both" => Loc.T("Dir_Both"),
         _ => direction,
     };
 
     public static string ProtocolLabel(string protocol) => protocol switch
     {
-        "any" => "qualquer",
+        "any" => Loc.T("Proto_Any"),
         "tcp" => "TCP",
         "udp" => "UDP",
         "tcp_udp" => "TCP+UDP",
@@ -48,10 +49,10 @@ public static class Fmt
 
     public static string CategoryLabel(string category) => category switch
     {
-        "system" => "Sistema",
-        "default" => "Padrão",
-        "catalog" => "Catálogo",
-        _ => "Usuário",
+        "system" => Loc.T("Cat_System"),
+        "default" => Loc.T("Cat_Default"),
+        "catalog" => Loc.T("Cat_Catalog"),
+        _ => Loc.T("Cat_User"),
     };
 
     /// <summary>
@@ -68,7 +69,7 @@ public static class Fmt
     {
         if (string.IsNullOrEmpty(path))
         {
-            return "(programa desconhecido)";
+            return Loc.T("Program_Unknown");
         }
         var name = Path.GetFileName(path);
         return string.IsNullOrEmpty(name) ? path : name;

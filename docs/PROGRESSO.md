@@ -85,9 +85,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
       `FwService.exe console --no-wfp` num pipe de teste (`ATFW_PIPE`).
-- [ ] **FwUI multilíngue** (pedido em 2026-12-19): tirar os textos do código e do XAML para arquivos de
-      recursos (`.resx`), com **inglês como padrão** (recurso neutro) e pt-BR como tradução; o idioma é escolhido
-      por uma **opção na interface** (aba Status), não pelo idioma do Windows. Avaliar o mesmo para as mensagens do `fw.exe` e do serviço que chegam à interface.
+- [x] **FwUI multilíngue** (2026-12-19): textos em `FwUI/Localization/Strings*.resx`, com **inglês
+      (padrão)**, **pt-BR** e **espanhol**. O idioma é escolhido na aba Status (não segue o Windows), vale na
+      hora e fica gravado em `HKCU\Software\AnotherTinyFirewall\FwUI` (`Language`); a cópia elevada recebe
+      `--lang`. No XAML: `{l:Tr Chave}`; no código: `Loc.T("Chave", ...)`. Testado no host (serviço `--no-wfp`
+      + `--demo-block`), falta conferir na VM.
+- [ ] **Textos que vêm do serviço continuam em português**: nomes e descrições das regras de fábrica,
+      avisos (`warnings`) e mensagens de erro do pipe. Caminho provável: a FwUI traduzir as regras de fábrica
+      pelo `builtinKey` e o serviço devolver códigos em vez de frases. Mesmo assunto para as mensagens do `fw.exe`.
 - [ ] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios.
 - [ ] `fw test-run` depois de um `fw panic` pode avisar ao remover filtros que já não existem (a confirmar
       no teste da M7a).
@@ -101,6 +106,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   explícita (sem detecção, sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica). M6 dividida: M6a (lista de
   negados) e M6b (FwUI com aviso de bloqueio), ambas aceitas na VM. M7 dividida: M7a (`fw panic`)
   implementada, **parou aqui, aguardando o teste na VM** ([TESTE-M7a.md](TESTE-M7a.md)); depois, M7b.
+- **2026-12-19 (tarde):** FwUI multilíngue (inglês padrão, pt-BR, espanhol), fora das etapas; M7a ainda
+  aguardando o teste na VM.
 
 ## Ambiente de desenvolvimento
 

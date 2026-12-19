@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Windows;
+using FwUI.Localization;
 using FwUI.Model;
 using FwUI.Services;
 using FwUI.Windows;
@@ -153,7 +154,7 @@ public sealed class Notifier
         }
         catch (ServiceException ex)
         {
-            MessageBox.Show("Não foi possível negar o programa:\n\n" + ex.Message, "Firewall",
+            MessageBox.Show(Loc.T("Msg_DenyFailed", ex.Message), "Firewall",
                             MessageBoxButton.OK, MessageBoxImage.Error);
             Snooze(notice.Key);
         }
@@ -175,6 +176,9 @@ public sealed class Notifier
     }
 
     private void Snooze(string key) => _snoozed[key] = DateTime.Now + SnoozeTime;
+
+    /// <summary>Idioma trocado: refaz o texto do aviso aberto.</summary>
+    public void RefreshTexts() => ShowCurrent();
 
     public void Close()
     {

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using FwUI.Localization;
 using FwUI.Model;
 using FwUI.Services;
 using FwUI.Windows;
@@ -31,6 +32,9 @@ public partial class MainWindow : Window
 
         NotifyBox.IsChecked = _app.Notifier.Enabled;
         AutostartBox.IsChecked = Autostart.Enabled;
+        LanguageBox.ItemsSource = Loc.Languages;
+        LanguageBox.SelectedItem = Loc.Languages.First(l => l.Code == Loc.Instance.Language);
+        Loc.Instance.LanguageChanged += OnLanguageApplied;
         Closing += OnClosing;
     }
 
@@ -107,7 +111,7 @@ public partial class MainWindow : Window
         {
             return rule;
         }
-        StatusText.Text = "Selecione uma regra.";
+        StatusText.Text = Loc.T("Msg_SelectRule");
         return null;
     }
 
@@ -119,7 +123,7 @@ public partial class MainWindow : Window
         }
         if (rule.Enabled && rule.Category == "system" &&
             MessageBox.Show(this,
-                            $"\"{rule.Name}\" é uma regra de sistema. Desativá-la pode cortar a rede deste computador.\n\nDesativar mesmo assim?",
+                            Loc.T("Msg_DisableSystemRule", rule.Name),
                             "Firewall", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
             return;
@@ -144,7 +148,7 @@ public partial class MainWindow : Window
         }
         if (rule.Builtin)
         {
-            MessageBox.Show(this, "Regras que vêm com o firewall só podem ser ativadas ou desativadas.",
+            MessageBox.Show(this, Loc.T("Msg_BuiltinToggleOnly"),
                             "Firewall", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -162,11 +166,11 @@ public partial class MainWindow : Window
         }
         if (rule.Builtin)
         {
-            MessageBox.Show(this, "Regras que vêm com o firewall não podem ser excluídas; desative-as.",
+            MessageBox.Show(this, Loc.T("Msg_BuiltinNoDelete"),
                             "Firewall", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (MessageBox.Show(this, $"Excluir a regra \"{rule.Name}\"?", "Firewall",
+        if (MessageBox.Show(this, Loc.T("Msg_DeleteRule", rule.Name), "Firewall",
                             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             await ApplyAsync(Elevation.Request("deleteRule", new JsonObject { ["id"] = rule.Id }));
@@ -189,7 +193,7 @@ public partial class MainWindow : Window
         {
             return d;
         }
-        StatusText.Text = "Selecione um programa.";
+        StatusText.Text = Loc.T("Msg_SelectProgram");
         return null;
     }
 
@@ -221,7 +225,7 @@ public partial class MainWindow : Window
         }
         if (await CallAsync("undenyProgram", new JsonObject { ["path"] = denied.Path }) is not null)
         {
-            StatusText.Text = "Removido da lista: o próximo bloqueio volta a gerar aviso.";
+            StatusText.Text = Loc.T("Msg_Undenied");
             await LoadDeniedAsync();
         }
     }
@@ -276,7 +280,7 @@ public partial class MainWindow : Window
         {
             return g;
         }
-        StatusText.Text = "Selecione um bloqueio.";
+        StatusText.Text = Loc.T("Msg_SelectBlock");
         return null;
     }
 
@@ -296,12 +300,12 @@ public partial class MainWindow : Window
         }
         if (string.IsNullOrEmpty(block.AppPath))
         {
-            StatusText.Text = "Programa desconhecido: não dá para negar.";
+            StatusText.Text = Loc.T("Msg_UnknownProgramCantDeny");
             return;
         }
         if (await CallAsync("denyProgram", new JsonObject { ["path"] = block.AppPath }) is not null)
         {
-            StatusText.Text = $"{block.Program} negado: continua bloqueado e não gera mais aviso.";
+            StatusText.Text = Loc.T("Msg_Denied", block.Program);
             await LoadBlocksAsync();
         }
     }
@@ -310,26 +314,53 @@ public partial class MainWindow : Window
 
     private async Task LoadStatusAsync()
     {
-        var connection = _app.Subscription.Connected
-            ? "Avisos de bloqueio: recebendo do serviço."
-            : "Avisos de bloqueio: sem conexão com o serviço.";
+        var connection = Loc.T(_app.Subscription.Connected ? "Status_Receiving" : "Status_NoConnection");
+        // Rótulos alinhados (fonte de largura fixa); o tamanho muda com o idioma.
+        string[] labelKeys = ["Status_Service", "Status_Rules", "Status_Filters", "Status_Blocks"];
+        var width = labelKeys.Max(k => Loc.T(k).Length) + 1;
+        string Line(string labelKey, string value) => Loc.T(labelKey).PadRight(width) + value;
+
         if (await CallAsync("status") is not JsonObject s)
         {
-            StatusDetails.Text = "Serviço: não está rodando. A rede NÃO está protegida pelo firewall.\n" + connection;
+            StatusDetails.Text = Line("Status_Service", Loc.T("Status_ServiceNotRunning")) + "\n" + connection;
             return;
         }
         var lines = new List<string>
         {
-            $"Serviço:     rodando (versão {Json.Str(s, "version")}, desde {Fmt.LocalTime(Json.Str(s, "startedAt"))})",
-            $"Regras:      {Json.Int(s, "rulesEnabled")} ativas de {Json.Int(s, "rulesTotal")}",
-            Json.Bool(s, "wfp")
-                ? $"Filtros WFP: {Json.Int(s, "blockFilters")} de bloqueio + {Json.Int(s, "permitFilters")} de permissão"
-                : "Filtros WFP: nenhum (serviço em modo de teste sem WFP)",
-            $"Bloqueios:   {Json.Int(s, "events")} registrados",
+            Line("Status_Service", Loc.T("Status_ServiceRunning", Json.Str(s, "version"),
+                                         Fmt.LocalTime(Json.Str(s, "startedAt")))),
+            Line("Status_Rules", Loc.T("Status_RulesValue", Json.Int(s, "rulesEnabled"), Json.Int(s, "rulesTotal"))),
+            Line("Status_Filters", Json.Bool(s, "wfp")
+                ? Loc.T("Status_FiltersValue", Json.Int(s, "blockFilters"), Json.Int(s, "permitFilters"))
+                : Loc.T("Status_FiltersNone")),
+            Line("Status_Blocks", Loc.T("Status_BlocksValue", Json.Int(s, "events"))),
             connection,
         };
-        lines.AddRange(Json.Strings(s, "warnings").Select(w => "Aviso: " + w));
+        lines.AddRange(Json.Strings(s, "warnings").Select(w => Loc.T("Status_Warning", w)));
         StatusDetails.Text = string.Join("\n", lines);
+    }
+
+    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (LanguageBox.SelectedItem is LanguageOption option && option.Code != Loc.Instance.Language)
+        {
+            Loc.Instance.SetLanguage(option.Code, save: true);
+        }
+    }
+
+    /// <summary>
+    /// Idioma trocado: o XAML se atualiza sozinho; os textos montados no código (grades, status)
+    /// são refeitos recarregando as listas.
+    /// </summary>
+    private async void OnLanguageApplied()
+    {
+        StatusText.Text = "";
+        RulesGrid.ItemsSource = null;
+        DeniedGrid.ItemsSource = null;
+        _blocks.Clear();
+        _blockIndex.Clear();
+        _blocksLoaded = false;
+        await RefreshCurrentAsync();
     }
 
     private void OnNotifyChanged(object sender, RoutedEventArgs e) =>
@@ -343,7 +374,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {
-            StatusText.Text = "Não foi possível alterar o início automático: " + ex.Message;
+            StatusText.Text = Loc.T("Msg_AutostartFailed", ex.Message);
             AutostartBox.IsChecked = Autostart.Enabled;
         }
     }

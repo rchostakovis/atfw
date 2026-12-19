@@ -1,4 +1,5 @@
 using System.IO;
+using FwUI.Localization;
 
 namespace FwUI.Model;
 
@@ -39,8 +40,8 @@ public static class Policy
             {
                 80 or 443 => new Suggestion("tcp", "80, 443", true, "web"),
                 22 => new Suggestion("tcp", "22", false, "SSH"),
-                21 => new Suggestion("tcp", "21, 1024-65535", false, "FTP passivo"),
-                465 or 587 or 993 or 995 => new Suggestion("tcp", "465, 587, 993, 995", false, "e-mail"),
+                21 => new Suggestion("tcp", "21, 1024-65535", false, Loc.T("Sugg_PassiveFtp")),
+                465 or 587 or 993 or 995 => new Suggestion("tcp", "465, 587, 993, 995", false, Loc.T("Sugg_Email")),
                 _ => new Suggestion("tcp", Port(port), false, "TCP " + Port(port)),
             },
             17 => port switch
@@ -50,7 +51,7 @@ public static class Policy
             },
             1 => new Suggestion("icmp", Port(e.LocalPort), false, "ICMP"),
             58 => new Suggestion("icmpv6", Port(e.LocalPort), false, "ICMPv6"),
-            _ => new Suggestion("any", "", false, "rede"),
+            _ => new Suggestion("any", "", false, Loc.T("Sugg_Network")),
         };
     }
 

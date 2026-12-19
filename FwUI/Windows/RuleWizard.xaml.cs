@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using FwUI.Localization;
 using FwUI.Model;
 using FwUI.Services;
 
@@ -30,24 +31,23 @@ public partial class RuleWizard : Window
     /// <summary>Regra nova, em branco.</summary>
     public static RuleWizard New()
     {
-        var w = new RuleWizard(null) { Title = "Nova regra" };
-        w.Intro.Text = "Libere um programa para usar a rede. Só o que estiver nesta regra passa.";
+        var w = new RuleWizard(null) { Title = Loc.T("Wiz_NewTitle") };
+        w.Intro.Text = Loc.T("Wiz_NewIntro");
         return w;
     }
 
     /// <summary>Liberar o programa de um bloqueio, com a sugestão de portas (SPEC 7.2).</summary>
     public static RuleWizard FromEvent(BlockEventItem e)
     {
-        var w = new RuleWizard(null) { Title = "Liberar programa" };
+        var w = new RuleWizard(null) { Title = Loc.T("Wiz_AllowTitle") };
         var s = Policy.For(e);
-        w.Intro.Text = $"{Fmt.FileName(e.AppPath)} foi bloqueado: {e.What}.\n" +
-                       "Confira a sugestão abaixo e clique em Liberar.";
+        w.Intro.Text = Loc.T("Wiz_FromEventIntro", Fmt.FileName(e.AppPath), e.What);
         if (e.AppPath.Length > 0 && !e.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase))
         {
             if (Path.GetFileName(e.AppPath).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase))
             {
                 w.ServiceRadio.IsChecked = true;  // serviço do Windows: informe o nome
-                w.Intro.Text += "\nO bloqueio veio de um serviço do Windows (svchost.exe): informe o nome do serviço.";
+                w.Intro.Text += "\n" + Loc.T("Wiz_SvchostIntro");
             }
             else
             {
@@ -77,7 +77,7 @@ public partial class RuleWizard : Window
             return FromEvent(lastBlock);
         }
         var w = New();
-        w.Title = "Liberar programa";
+        w.Title = Loc.T("Wiz_AllowTitle");
         w.PathBox.Text = path;
         w.NameBox.Text = Path.GetFileNameWithoutExtension(path);
         return w;
@@ -86,9 +86,9 @@ public partial class RuleWizard : Window
     /// <summary>Alterar uma regra do usuário.</summary>
     public static RuleWizard Edit(RuleItem rule)
     {
-        var w = new RuleWizard(rule) { Title = "Alterar regra" };
-        w.Intro.Text = $"Alterando a regra {rule.Id}.";
-        w.SaveButton.Content = "Salvar";
+        var w = new RuleWizard(rule) { Title = Loc.T("Wiz_EditTitle") };
+        w.Intro.Text = Loc.T("Wiz_EditIntro", rule.Id);
+        w.SaveButton.Content = Loc.T("Wiz_Save");
         w.NameBox.Text = rule.Name;
         var program = rule.Programs.FirstOrDefault();
         switch (program?.Kind)
@@ -130,8 +130,8 @@ public partial class RuleWizard : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Filter = "Programas (*.exe)|*.exe|Todos os arquivos|*.*",
-            Title = "Escolha o programa",
+            Filter = Loc.T("Wiz_BrowseFilter"),
+            Title = Loc.T("Wiz_BrowseTitle"),
         };
         if (dialog.ShowDialog(this) == true)
         {
@@ -154,7 +154,7 @@ public partial class RuleWizard : Window
         }
         var protocol = SelectedTag(ProtocolBox);
         var icmp = protocol is "icmp" or "icmpv6";
-        RemotePortsLabel.Text = icmp ? "Tipos ICMP:" : "Portas remotas:";
+        RemotePortsLabel.Text = Loc.T(icmp ? "Wiz_IcmpTypes" : "Wiz_RemotePorts");
         LocalPortsLabel.Visibility = icmp ? Visibility.Collapsed : Visibility.Visible;
         LocalPortsBox.Visibility = LocalPortsLabel.Visibility;
         PathBox.IsEnabled = PathRadio.IsChecked == true;
@@ -169,19 +169,18 @@ public partial class RuleWizard : Window
         var warnings = new List<string>();
         if (AnyRadio.IsChecked == true)
         {
-            warnings.Add("A regra vale para QUALQUER programa: qualquer um, inclusive um malware, poderá usar estas portas.");
+            warnings.Add(Loc.T("Wiz_WarnAny"));
         }
         if (PathRadio.IsChecked == true && PathBox.Text.Trim().Length > 0)
         {
             var path = PathBox.Text.Trim().Trim('"');
             if (!File.Exists(Environment.ExpandEnvironmentVariables(path)))
             {
-                warnings.Add("Arquivo não encontrado: a regra não terá efeito enquanto ele não existir.");
+                warnings.Add(Loc.T("Wiz_WarnNotFound"));
             }
             else if (Fmt.IsUserWritablePath(path))
             {
-                warnings.Add("O programa fica numa pasta que o usuário pode alterar (perfil, Downloads, Temp): " +
-                             "outro programa pode substituí-lo e herdar esta permissão.");
+                warnings.Add(Loc.T("Wiz_WarnWritable"));
             }
         }
         WarningText.Text = string.Join("\n", warnings);
@@ -193,7 +192,7 @@ public partial class RuleWizard : Window
         var name = NameBox.Text.Trim();
         if (name.Length == 0)
         {
-            Fail("Dê um nome à regra.");
+            Fail(Loc.T("Wiz_NeedName"));
             return null;
         }
         JsonObject program;
@@ -202,7 +201,7 @@ public partial class RuleWizard : Window
             var path = PathBox.Text.Trim().Trim('"');
             if (path.Length == 0)
             {
-                Fail("Informe o caminho do programa.");
+                Fail(Loc.T("Wiz_NeedPath"));
                 return null;
             }
             program = new JsonObject { ["kind"] = "path", ["path"] = path };
@@ -212,7 +211,7 @@ public partial class RuleWizard : Window
             var service = ServiceBox.Text.Trim();
             if (service.Length == 0)
             {
-                Fail("Informe o nome do serviço.");
+                Fail(Loc.T("Wiz_NeedService"));
                 return null;
             }
             program = new JsonObject { ["kind"] = "service", ["serviceName"] = service };

@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
+using FwUI.Localization;
 
 namespace FwUI.Services;
 
@@ -48,8 +49,7 @@ public sealed class PipeClient : IDisposable
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
         {
             pipe.Dispose();
-            throw new ServiceException("unavailable",
-                "O serviço do firewall (FwService) não está rodando.");
+            throw new ServiceException("unavailable", Loc.T("Err_ServiceNotRunning"));
         }
         _pipe = pipe;
         var utf8 = new UTF8Encoding(false);
@@ -77,16 +77,16 @@ public sealed class PipeClient : IDisposable
         }
         catch (IOException)
         {
-            throw new ServiceException("unavailable", "O serviço encerrou a conexão.");
+            throw new ServiceException("unavailable", Loc.T("Err_ConnectionClosed"));
         }
         var response = ReadMessage()
-            ?? throw new ServiceException("unavailable", "O serviço encerrou a conexão.");
+            ?? throw new ServiceException("unavailable", Loc.T("Err_ConnectionClosed"));
         if (response["ok"]?.GetValue<bool>() == true)
         {
             return response["result"];
         }
         throw new ServiceException(Json.Str(response, "code", "internal"),
-                                   Json.Str(response, "error", "erro desconhecido no serviço"));
+                                   Json.Str(response, "error", Loc.T("Err_Unknown")));
     }
 
     /// <summary>Próxima linha do serviço como objeto JSON; null se a conexão fechou.</summary>
@@ -117,11 +117,11 @@ public sealed class PipeClient : IDisposable
         try
         {
             return JsonNode.Parse(line) as JsonObject
-                ?? throw new ServiceException("internal", "Resposta inválida do serviço.");
+                ?? throw new ServiceException("internal", Loc.T("Err_InvalidResponse"));
         }
         catch (System.Text.Json.JsonException)
         {
-            throw new ServiceException("internal", "Resposta inválida do serviço.");
+            throw new ServiceException("internal", Loc.T("Err_InvalidResponse"));
         }
     }
 

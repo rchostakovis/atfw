@@ -16,6 +16,9 @@
     <Product>Another Tiny Firewall</Product>
     <Version>0.0.1</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Interface em inglês (recurso neutro), português do Brasil e espanhol (Localization/Strings*.resx). -->
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>en;pt-BR;es</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
