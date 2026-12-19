@@ -159,7 +159,29 @@ Json ToJson(const BlockEvent& e) {
         {"remotePort", e.remotePort},
         {"layer", U8(e.layer)},
         {"filterId", e.filterId},
+        {"denied", e.denied},
     };
+}
+
+Json ToJson(const DeniedProgram& d) {
+    return {
+        {"path", U8(d.path)},
+        {"deniedAt", U8(d.deniedAt)},
+        {"lastBlockedAt", U8(d.lastBlockedAt)},
+        {"blockedSince", d.blockedSince},
+    };
+}
+
+DeniedProgram DeniedFromJson(const Json& j) {
+    if (!j.is_object()) {
+        throw std::invalid_argument("programa negado deve ser um objeto JSON");
+    }
+    DeniedProgram d;
+    d.path = Str(j, "path", true);
+    d.deniedAt = Str(j, "deniedAt");
+    d.lastBlockedAt = Str(j, "lastBlockedAt");
+    d.blockedSince = Int(j, "blockedSince", 0);
+    return d;
 }
 
 BlockEvent EventFromJson(const Json& j) {
@@ -179,6 +201,8 @@ BlockEvent EventFromJson(const Json& j) {
     e.layer = Str(j, "layer");
     const auto it = j.find("filterId");
     e.filterId = (it != j.end() && it->is_number_unsigned()) ? it->get<std::uint64_t>() : 0;
+    const auto denied = j.find("denied");
+    e.denied = denied != j.end() && denied->is_boolean() && denied->get<bool>();
     return e;
 }
 

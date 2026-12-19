@@ -55,6 +55,10 @@ void FirewallCore::Start() {
     db_.emplace(fw::Database::Open(path));
     Log(L"banco: {}{}", path, db_->WasCreated() ? L" (criado com as regras padrão)" : L"");
     startedAt_ = NowIso();
+    denied_.clear();
+    for (const fw::DeniedProgram& d : db_->LoadDeniedPrograms()) {
+        denied_.insert(d.path);
+    }
 
     if (!options_.useWfp) {
         Log(L"modo sem WFP: nenhum filtro será criado");
@@ -102,6 +106,7 @@ void FirewallCore::Stop() noexcept {
     }
     blockIds_.clear();
     applied_ = {};
+    denied_.clear();
     db_.reset();
 }
 
@@ -149,6 +154,7 @@ void FirewallCore::OnBlock(const fw::BlockEvent& event) {
         if (!db_) {
             return;
         }
+        stored.denied = IsDeniedLocked(event.appPath);
         try {
             stored.id = db_->InsertEvent(event);
         } catch (const fw::DatabaseError& e) {
@@ -199,6 +205,15 @@ fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool
         }
         if (cmd == "listEvents") {
             return ListEvents(args);
+        }
+        if (cmd == "listDenied") {
+            return ListDenied();
+        }
+        if (cmd == "denyProgram") {
+            return DenyProgram(args);
+        }
+        if (cmd == "undenyProgram") {
+            return UndenyProgram(args);
         }
     } catch (const fw::DatabaseError& e) {
         Log(L"erro de banco em {}: {}", fw::FromUtf8(cmd), fw::FromUtf8(e.what()));
@@ -290,7 +305,11 @@ fw::Json FirewallCore::SetRuleEnabled(const fw::Json& args) {
     ChangeAndApply([&] { db_->SetRuleEnabled(id, enabled); },
                    [&] { db_->SetRuleEnabled(id, before.enabled); });
     Log(L"regra {} \"{}\" {}", id, before.name, enabled ? L"ativada" : L"desativada");
-    return {{"rule", fw::ToJson(RequireRule(id))}, {"warnings", Strings(warnings)}};
+    const fw::Rule after = RequireRule(id);
+    const auto undenied = enabled ? UndenyRulePrograms(after) : std::vector<std::wstring>{};
+    return {{"rule", fw::ToJson(after)},
+            {"warnings", Strings(warnings)},
+            {"undenied", Strings(undenied)}};
 }
 
 fw::Json FirewallCore::AddRule(const fw::Json& args) {
@@ -305,7 +324,10 @@ fw::Json FirewallCore::AddRule(const fw::Json& args) {
     std::int64_t id = 0;
     ChangeAndApply([&] { id = db_->InsertRule(rule); }, [&] { db_->DeleteRule(id); });
     Log(L"regra {} \"{}\" criada", id, rule.name);
-    return {{"rule", fw::ToJson(RequireRule(id))}, {"warnings", Strings(warnings)}};
+    const fw::Rule after = RequireRule(id);
+    return {{"rule", fw::ToJson(after)},
+            {"warnings", Strings(warnings)},
+            {"undenied", Strings(UndenyRulePrograms(after))}};
 }
 
 fw::Json FirewallCore::UpdateRule(const fw::Json& args) {
@@ -319,7 +341,10 @@ fw::Json FirewallCore::UpdateRule(const fw::Json& args) {
     const std::vector<std::wstring> warnings = Validate(rule);
     ChangeAndApply([&] { db_->UpdateRule(rule); }, [&] { db_->UpdateRule(before); });
     Log(L"regra {} \"{}\" alterada", rule.id, rule.name);
-    return {{"rule", fw::ToJson(RequireRule(rule.id))}, {"warnings", Strings(warnings)}};
+    const fw::Rule after = RequireRule(rule.id);
+    return {{"rule", fw::ToJson(after)},
+            {"warnings", Strings(warnings)},
+            {"undenied", Strings(UndenyRulePrograms(after))}};
 }
 
 fw::Json FirewallCore::DeleteRule(const fw::Json& args) {
@@ -347,10 +372,78 @@ fw::Json FirewallCore::ListEvents(const fw::Json& args) {
     const auto events = afterId >= 0 ? db_->LoadEventsAfter(afterId, static_cast<int>(last))
                                      : db_->LoadRecentEvents(static_cast<int>(last));
     fw::Json out = fw::Json::array();
-    for (const auto& e : events) {
+    for (fw::BlockEvent e : events) {
+        e.denied = IsDeniedLocked(e.appPath);
         out.push_back(fw::ToJson(e));
     }
     return out;
+}
+
+bool FirewallCore::IsDeniedLocked(const std::wstring& appPath) const {
+    return !appPath.empty() && !denied_.empty() && denied_.contains(fw::ProgramKey(appPath));
+}
+
+std::vector<std::wstring> FirewallCore::UndenyRulePrograms(const fw::Rule& rule) {
+    std::vector<std::wstring> removed;
+    if (!rule.enabled || denied_.empty()) {
+        return removed;
+    }
+    for (const fw::Program& p : rule.programs) {
+        if (p.kind != fw::ProgramKind::Path) {
+            continue;
+        }
+        const std::wstring key = fw::ProgramKey(p.path);
+        if (denied_.contains(key)) {
+            db_->UndenyProgram(key);
+            denied_.erase(key);
+            removed.push_back(key);
+            Log(L"programa liberado pela regra {}: {} saiu da lista de negados", rule.id, key);
+        }
+    }
+    return removed;
+}
+
+static std::wstring RequirePath(const fw::Json& args) {
+    const auto it = args.find("path");
+    if (it == args.end() || !it->is_string()) {
+        throw RequestError("invalid", "campo \"path\" (texto) obrigatório");
+    }
+    const std::wstring key = fw::ProgramKey(fw::FromUtf8(it->get<std::string>()));
+    if (key.empty() || key.size() > 32767) {
+        throw RequestError("invalid", "caminho do programa inválido");
+    }
+    return key;
+}
+
+fw::Json FirewallCore::ListDenied() {
+    std::lock_guard lock(mutex_);
+    fw::Json out = fw::Json::array();
+    for (const fw::DeniedProgram& d : db_->LoadDeniedPrograms()) {
+        out.push_back(fw::ToJson(d));
+    }
+    return out;
+}
+
+fw::Json FirewallCore::DenyProgram(const fw::Json& args) {
+    const std::wstring key = RequirePath(args);
+    std::lock_guard lock(mutex_);
+    const bool added = db_->DenyProgram(key);
+    denied_.insert(key);
+    if (added) {
+        Log(L"programa negado (sem mais avisos): {}", key);
+    }
+    return {{"path", U8(key)}, {"added", added}};
+}
+
+fw::Json FirewallCore::UndenyProgram(const fw::Json& args) {
+    const std::wstring key = RequirePath(args);
+    std::lock_guard lock(mutex_);
+    const bool removed = db_->UndenyProgram(key);
+    denied_.erase(key);
+    if (removed) {
+        Log(L"programa retirado da lista de negados: {}", key);
+    }
+    return {{"path", U8(key)}, {"removed", removed}};
 }
 
 }  // namespace fwsvc

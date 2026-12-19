@@ -49,4 +49,28 @@ bool FileExists(const std::wstring& path) {
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
+std::wstring ProgramKey(const std::wstring& path) {
+    const auto isSpace = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'"'; };
+    size_t first = 0;
+    size_t last = path.size();
+    while (first < last && isSpace(path[first])) ++first;
+    while (last > first && isSpace(path[last - 1])) --last;
+    std::wstring key = ExpandEnv(path.substr(first, last - first));
+    for (wchar_t& c : key) {
+        if (c == L'/') c = L'\\';
+    }
+    if (!key.empty()) {
+        const int len = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, key.c_str(),
+                                      static_cast<int>(key.size()), nullptr, 0, nullptr, nullptr,
+                                      0);
+        if (len > 0) {
+            std::wstring lower(static_cast<size_t>(len), L'\0');
+            LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, key.c_str(),
+                          static_cast<int>(key.size()), lower.data(), len, nullptr, nullptr, 0);
+            key = std::move(lower);
+        }
+    }
+    return key;
+}
+
 }  // namespace fw

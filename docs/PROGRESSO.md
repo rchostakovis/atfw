@@ -12,28 +12,30 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M3** — registro de bloqueios (eventos de rede) | ✅ aceita | `c2ae4a0`, `2e88379` | [TESTE-M3.md](TESTE-M3.md) |
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
-| M6 — interface WPF + aviso de bloqueio | ⬜ **próxima** | | |
+| **M6a** — programas negados (serviço + CLI) | 🟡 **implementada, falta testar na VM** | — | [TESTE-M6a.md](TESTE-M6a.md) |
+| M6b — interface WPF + aviso de bloqueio | ⬜ | | |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. M6 — interface WPF com o **aviso de bloqueio** (SPEC 10): "Liberar" / "Não liberar".
-2. Na próxima ida à VM, **apagar o banco antigo** (`C:\ProgramData\Firewall\firewall.db`, com o serviço
-   parado): ele ainda tem as regras HTTP/HTTPS/SSH/FTP/E-mail com o Edge. Um banco novo tem só as
-   12 regras atuais (6 de sistema ativas + 6 do catálogo).
+1. Rodar o roteiro [TESTE-M6a.md](TESTE-M6a.md) na VM (copiar `fw.exe` **e** `FwService.exe`).
+   O roteiro testa a migração do banco antigo e depois o apaga (o banco antigo ainda tem as regras
+   HTTP/HTTPS/SSH/FTP/E-mail; um banco novo tem só as 12 atuais).
+2. Registrar o resultado no fim do TESTE-M6a.md e seguir para a M6b (FwUI).
 
 ## O que existe hoje
 
+- **Banco**: schema **v2** (M6a: tabela `denied_programs`; migração automática do v1).
 - **FwCommon** (lib): GUIDs do provider/sublayer; RAII da WFP (engine, transação); modelo de regra
   e conversão texto/JSON; tradução regra → filtros (app id, serviço por SID, portas, endereços, ICMP);
   banco SQLite (schema v1, regras padrão da tabela 7.1, eventos); monitor de eventos de rede;
   cliente do named pipe.
 - **FwService**: serviço Windows (`install`, `uninstall`, `console`); dono da WFP e do banco;
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
-- **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`,
+- **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (191 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (237 verificações).
 - **FwUI**: só a janela provisória (WPF, .NET 10).
 
 ## Decisões tomadas

@@ -43,6 +43,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\Denied.cpp" />
     <ClCompile Include="src\Events.cpp" />
     <ClCompile Include="src\List.cpp" />
     <ClCompile Include="src\main.cpp" />

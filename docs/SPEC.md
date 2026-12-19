@@ -225,7 +225,8 @@ Sem detecção automática de programas. Quando o usuário libera um programa a 
 
 - Nome: `\\.\pipe\FwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
-- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`.
+- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a).
+- **Programas negados (M6a):** `denyProgram`/`undenyProgram` **não** exigem elevação (só mudam avisos). Cada bloqueio enviado traz `denied: true/false`. Criar ou ativar uma regra para um programa negado o tira da lista (`undenied` na resposta).
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
 
 ---
@@ -241,7 +242,10 @@ fw enable <id|nome>               ativa regra
 fw disable <id|nome>              desativa regra
 fw allow <programa> <proto> <porta> [--in] [--remote <ip/cidr>]
 fw delete <id>
-fw events [--last N] [--follow]   últimos bloqueios
+fw events [--last N] [--follow]   últimos bloqueios ([negado] nos programas negados)
+fw deny <programa>                "Não liberar": continua bloqueado, sem aviso
+fw undeny <programa>              tira da lista de negados
+fw denied                         lista os programas negados
 ```
 
 ### 9.2 Modo de teste (sem serviço)
@@ -284,7 +288,8 @@ Telas mínimas da fase 1:
 | **M3** | Eventos de rede: bloqueios gravados e exibidos em `fw test-run` e `fw events` | Bloqueio de um programa não liberado aparece com caminho, direção, protocolo e destino |
 | **M4** | `FwService` (serviço Windows) + named pipe + comandos da CLI | `fw list/enable/disable/allow` funcionam contra o serviço; alterações exigem admin elevado |
 | ~~M5~~ | ~~Detecção de programas (`fw detect`)~~ — **cancelada em 2026-12-18**: a liberação é sempre explícita (seção 2, princípio 5) | — |
-| **M6** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
+| **M6a** | Lista de programas negados no serviço (schema v2) + `fw deny/undeny/denied` | Negado continua bloqueado e marcado `[negado]`; liberar (regra) tira da lista; negar não exige admin |
+| **M6b** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
 | **M7** | Persistência + filtro de boot + reconciliação ao iniciar + `fw panic` | Após reiniciar a VM, a proteção vale antes do login; `fw panic` restaura a rede |
 | **M8** | Avisos de caminho gravável, regras com caminho versionado, verificação de assinatura | Trocar o executável de uma regra com assinante faz a regra ser suspensa |
 

@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace fwsvc {
@@ -75,6 +76,14 @@ private:
     fw::Json UpdateRule(const fw::Json& args);
     fw::Json DeleteRule(const fw::Json& args);
     fw::Json ListEvents(const fw::Json& args);
+    fw::Json ListDenied();
+    fw::Json DenyProgram(const fw::Json& args);
+    fw::Json UndenyProgram(const fw::Json& args);
+
+    // Tira da lista de negados os programas (caminhos) de uma regra ativa: liberar é a decisão
+    // contrária a "Não liberar". Exige mutex_. Devolve os caminhos retirados.
+    std::vector<std::wstring> UndenyRulePrograms(const fw::Rule& rule);
+    bool IsDeniedLocked(const std::wstring& appPath) const;
 
     // Muda o banco com `change` e reaplica os filtros; se a WFP falhar, desfaz a mudança.
     void ChangeAndApply(const std::function<void()>& change, const std::function<void()>& undo);
@@ -89,6 +98,7 @@ private:
     fw::NetEventMonitor monitor_;
     std::vector<std::uint64_t> blockIds_;
     Applied applied_;
+    std::unordered_set<std::wstring> denied_;  // chaves (ProgramKey) da lista de negados
     std::wstring startedAt_;
 
     std::mutex sinksMutex_;

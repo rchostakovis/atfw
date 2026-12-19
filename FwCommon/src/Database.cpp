@@ -74,6 +74,15 @@ CREATE TABLE events (
 CREATE INDEX events_time ON events(time);
 )sql";
 
+// v2 (M6a): programas que receberam "Não liberar" (SPEC 10).
+constexpr const char* kSchemaV2 = R"sql(
+CREATE TABLE denied_programs (
+    path      TEXT PRIMARY KEY,
+    denied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX events_app ON events(app_path COLLATE NOCASE);
+)sql";
+
 // --- Helpers --------------------------------------------------------------
 
 std::string Utf8(const std::wstring& s) { return ToUtf8(s); }
@@ -270,7 +279,9 @@ void Database::Migrate() {
         if (version < 1) {
             Exec(kSchemaV1);
         }
-        // Migrações futuras: if (version < 2) { ... }
+        if (version < 2) {
+            Exec(kSchemaV2);
+        }
         Statement s(db_,
                     "INSERT INTO settings(key, value) VALUES('schema_version', ?1) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
@@ -535,6 +546,38 @@ std::vector<BlockEvent> Database::LoadEventsAfter(std::int64_t afterId, int limi
                remote_address, remote_port, layer, filter_id
         FROM events WHERE id > ?1 ORDER BY id ASC LIMIT ?2)sql",
                        afterId, limit);
+}
+
+bool Database::DenyProgram(const std::wstring& path) {
+    const std::wstring key = ProgramKey(path);
+    if (key.empty()) {
+        throw std::invalid_argument("caminho do programa vazio");
+    }
+    Statement s(db_, "INSERT OR IGNORE INTO denied_programs(path) VALUES (?1)");
+    s.Bind(1, key).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+bool Database::UndenyProgram(const std::wstring& path) {
+    Statement s(db_, "DELETE FROM denied_programs WHERE path = ?1");
+    s.Bind(1, ProgramKey(path)).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+std::vector<DeniedProgram> Database::LoadDeniedPrograms() const {
+    Statement s(db_, R"sql(
+        SELECT d.path, d.denied_at,
+               coalesce((SELECT max(e.time) FROM events e
+                         WHERE e.app_path = d.path COLLATE NOCASE), ''),
+               (SELECT count(*) FROM events e
+                WHERE e.app_path = d.path COLLATE NOCASE AND e.time >= d.denied_at)
+        FROM denied_programs d
+        ORDER BY d.path)sql");
+    std::vector<DeniedProgram> out;
+    while (s.Step()) {
+        out.push_back({s.Text(0), s.Text(1), s.Text(2), s.Int(3)});
+    }
+    return out;
 }
 
 }  // namespace fw

@@ -3,7 +3,7 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M4 — Windows service, named pipe and CLI).
+> **Status:** early development (milestone M6a — denied programs; next: the WPF UI with block notifications).
 > Filters are still *dynamic*: protection starts when the service starts and stops when it stops.
 
 ## What it does
@@ -79,11 +79,14 @@ fw list --all                  all rules
 fw allow C:\path\app.exe tcp 443
 fw enable "Ping (IPv4)"
 fw events --follow             watch blocked connections
+fw deny C:\path\app.exe        "don't allow": stays blocked, no more notifications
+fw denied                      list denied programs
 sc stop FwService              stop filtering
 FwService.exe uninstall        remove the service
 ```
 
-Reading (`status`, `list`, `events`) works from a normal prompt; changes require an elevated one.
+Reading (`status`, `list`, `events`, `denied`) and `deny`/`undeny` work from a normal prompt; rule changes require an elevated one.
+Nothing is allowed out of the box except basic Windows networking (DHCP, DNS client, ICMPv6): every program is allowed explicitly.
 
 ## ⚠️ Safety
 

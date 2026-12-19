@@ -24,13 +24,16 @@ std::wstring PipeName();
 inline constexpr size_t kMaxMessageBytes = 4 * 1024 * 1024;
 
 // Comandos que alteram estado: exigem administrador com token elevado.
+// denyProgram/undenyProgram não entram: só mudam avisos, não liberam nada (SPEC 10).
 bool IsMutatingCommand(const std::string& cmd);
 
 Json ToJson(const Rule& rule);
 Json ToJson(const BlockEvent& event);
+Json ToJson(const DeniedProgram& denied);
 
 // Lança std::invalid_argument (mensagem UTF-8) se o JSON for inválido.
 Rule RuleFromJson(const Json& j);
 BlockEvent EventFromJson(const Json& j);
+DeniedProgram DeniedFromJson(const Json& j);
 
 }  // namespace fw

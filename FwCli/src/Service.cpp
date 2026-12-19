@@ -65,6 +65,12 @@ std::optional<std::int64_t> ResolveRule(fw::PipeClient& client, const std::wstri
 void PrintRuleLine(const wchar_t* verb, const fw::Json& result) {
     const fw::Rule r = fw::RuleFromJson(result.at("rule"));
     std::wprintf(L"Regra %lld \"%s\" %s.\n", static_cast<long long>(r.id), r.name.c_str(), verb);
+    for (const auto& p : result.value("undenied", fw::Json::array())) {
+        if (p.is_string()) {
+            std::wprintf(L"Retirado da lista de negados: %s\n",
+                         fw::FromUtf8(p.get<std::string>()).c_str());
+        }
+    }
     PrintWarnings(result);
 }
 

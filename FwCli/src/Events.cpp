@@ -84,7 +84,7 @@ std::wstring FormatEvent(const fw::BlockEvent& e) {
         // Nas camadas ALE, o tipo ICMP vem na porta local e o código na remota.
         what += L" (tipo " + std::to_wstring(e.localPort) + L")";
     }
-    return time + L"  " + what + L"  " + app;
+    return time + L"  " + what + L"  " + app + (e.denied ? L"  [negado]" : L"");
 }
 
 int Events(int argc, wchar_t* argv[]) {

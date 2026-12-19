@@ -52,6 +52,9 @@ void PrintUsage() {
         L"  delete <id|nome>          exclui uma regra criada pelo usuário (*)\n"
         L"  events [--last N] [--follow]\n"
         L"                            últimos N bloqueios (padrão 50); --follow acompanha\n"
+        L"  deny <programa>           \"Não liberar\": continua bloqueado e sem aviso\n"
+        L"  undeny <programa>         tira da lista de negados (volta a avisar)\n"
+        L"  denied                    lista os programas negados\n"
         L"\n"
         L"  (*) exige um prompt de administrador (elevado).\n"
         L"  list e events aceitam --db <arquivo> para ler um banco diretamente, sem o serviço.\n"
@@ -99,6 +102,12 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (cmd == L"events") {
         return fwcli::Events(argc, argv);
+    }
+    if (cmd == L"deny" || cmd == L"undeny") {
+        return fwcli::Deny(argc, argv, cmd == L"deny");
+    }
+    if (cmd == L"denied") {
+        return fwcli::DeniedList(argc, argv);
     }
     if (cmd == L"test-run") {
         return fwcli::TestRun(argc, argv);

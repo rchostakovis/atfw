@@ -21,7 +21,7 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-inline constexpr int kSchemaVersion = 1;
+inline constexpr int kSchemaVersion = 2;
 
 // Retenção do log de bloqueios: mantém só os N mais recentes (SPEC 14: em aberto).
 inline constexpr std::int64_t kMaxEvents = 100000;
@@ -74,6 +74,13 @@ public:
     std::vector<BlockEvent> LoadEventsAfter(std::int64_t afterId, int limit) const;
 
     std::int64_t CountEvents() const;
+
+    // Lista de programas negados ("Não liberar", SPEC 10). O caminho é normalizado com
+    // ProgramKey. DenyProgram lança std::invalid_argument se o caminho ficar vazio e
+    // devolve false se já estava na lista; UndenyProgram devolve false se não estava.
+    bool DenyProgram(const std::wstring& path);
+    bool UndenyProgram(const std::wstring& path);
+    std::vector<DeniedProgram> LoadDeniedPrograms() const;
 
     int SchemaVersion() const;
     bool WasCreated() const noexcept { return created_; }

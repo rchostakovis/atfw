@@ -20,6 +20,15 @@ struct BlockEvent {
     std::uint16_t remotePort = 0;  // ICMP: código
     std::wstring layer;            // CONNECT_V4, RECV_ACCEPT_V6, ...
     std::uint64_t filterId = 0;
+    bool denied = false;  // o programa está na lista de negados (não gravado; calculado ao enviar)
+};
+
+// Programa que recebeu "Não liberar" (SPEC 10): continua bloqueado e não gera mais aviso.
+struct DeniedProgram {
+    std::wstring path;           // chave do programa (ProgramKey)
+    std::wstring deniedAt;       // ISO 8601 UTC
+    std::wstring lastBlockedAt;  // último bloqueio registrado (ISO 8601 UTC) ou vazio
+    std::int64_t blockedSince = 0;  // bloqueios registrados desde a decisão
 };
 
 // "TCP", "UDP", "ICMP", "ICMPv6" ou o número.

@@ -15,6 +15,8 @@
 
 #include <windows.h>
 
+#include <sqlite3.h>
+
 #include <cstdio>
 #include <cwctype>
 #include <filesystem>
@@ -67,6 +69,12 @@ bool HasField(const fw::FilterSpec& spec, fw::Condition::Field field) {
         }
     }
     return false;
+}
+
+std::wstring TempDbPathNoReset(const wchar_t* name) {
+    wchar_t dir[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, dir);
+    return std::wstring(dir) + L"atfw-test-" + name + L".db";
 }
 
 std::wstring TempDbPath(const wchar_t* name) {
@@ -284,6 +292,75 @@ void TestDatabase() {
     }
 }
 
+void TestDenied() {
+    // Chave do programa.
+    CHECK(fw::ProgramKey(L"  \"C:\\Program Files\\Mozilla Firefox\\firefox.exe\" ") ==
+          L"c:\\program files\\mozilla firefox\\firefox.exe");
+    CHECK(fw::ProgramKey(L"C:/Apps/Ação.EXE") == L"c:\\apps\\ação.exe");
+    CHECK(fw::ProgramKey(L"%SystemRoot%\\System32\\curl.exe") ==
+          fw::ProgramKey(fw::ExpandEnv(L"%SystemRoot%\\System32\\curl.exe")));
+    CHECK(fw::ProgramKey(L"%SystemRoot%\\x.exe").find(L'%') == std::wstring::npos);
+    CHECK(fw::ProgramKey(L"  \"\" ").empty());
+
+    const std::wstring path = TempDbPath(L"denied");
+    {
+        fw::Database db = fw::Database::Open(path);
+        CHECK(db.SchemaVersion() == 2);
+        CHECK(db.LoadDeniedPrograms().empty());
+        CHECK(db.DenyProgram(L"C:\\Jogos\\Jogo.exe"));
+        CHECK(!db.DenyProgram(L"c:\\jogos\\jogo.exe"));  // mesma chave
+        CHECK(Throws([&] { db.DenyProgram(L"  "); }));
+
+        // Bloqueios do programa: o último e a contagem desde a decisão.
+        fw::BlockEvent e;
+        e.time = L"2099-01-01T00:00:00.000Z";
+        e.appPath = L"c:\\jogos\\jogo.exe";
+        e.protocol = 6;
+        db.InsertEvent(e);
+        e.time = L"2000-01-01T00:00:00.000Z";  // antes da decisão: não conta
+        db.InsertEvent(e);
+        e.appPath = L"c:\\outro.exe";
+        db.InsertEvent(e);
+
+        const auto list = db.LoadDeniedPrograms();
+        CHECK(list.size() == 1);
+        CHECK(list[0].path == L"c:\\jogos\\jogo.exe");
+        CHECK(!list[0].deniedAt.empty());
+        CHECK(list[0].lastBlockedAt == L"2099-01-01T00:00:00.000Z");
+        CHECK(list[0].blockedSince == 1);
+
+        CHECK(db.UndenyProgram(L"C:\\JOGOS\\JOGO.EXE"));
+        CHECK(!db.UndenyProgram(L"C:\\JOGOS\\JOGO.EXE"));
+        CHECK(db.LoadDeniedPrograms().empty());
+        db.DenyProgram(L"C:\\Jogos\\Jogo.exe");
+    }
+    {
+        // Persiste entre aberturas.
+        fw::Database db = fw::Database::Open(path);
+        CHECK(db.LoadDeniedPrograms().size() == 1);
+    }
+
+    // Migração v1 -> v2: banco antigo sem a tabela.
+    {
+        sqlite3* raw = nullptr;
+        CHECK(sqlite3_open16(path.c_str(), &raw) == SQLITE_OK);
+        CHECK(sqlite3_exec(raw,
+                           "DROP INDEX events_app; DROP TABLE denied_programs; "
+                           "UPDATE settings SET value='1' WHERE key='schema_version';",
+                           nullptr, nullptr, nullptr) == SQLITE_OK);
+        sqlite3_close(raw);
+    }
+    {
+        fw::Database db = fw::Database::Open(path);
+        CHECK(!db.WasCreated());
+        CHECK(db.SchemaVersion() == 2);
+        CHECK(db.LoadRules(false).size() == 12);  // regras mantidas
+        CHECK(db.CountEvents() == 3);             // eventos mantidos
+        CHECK(db.LoadDeniedPrograms().empty());
+        CHECK(db.DenyProgram(L"C:\\Jogos\\Jogo.exe"));
+    }
+}
+
 void TestEvents() {
     const std::wstring path = TempDbPath(L"events");
     fw::Database db = fw::Database::Open(path);
@@ -381,6 +458,17 @@ void TestProtocolJson() {
     CHECK(eb.protocol == 17 && eb.remotePort == 53 && eb.filterId == 99);
 
     CHECK(fw::IsMutatingCommand("addRule") && !fw::IsMutatingCommand("listRules"));
+    CHECK(!eb.denied);
+    e.denied = true;
+    CHECK(fw::EventFromJson(fw::Json::parse(fw::ToJson(e).dump())).denied);
+
+    // "Não liberar" não exige administrador: só muda avisos.
+    CHECK(!fw::IsMutatingCommand("denyProgram") && !fw::IsMutatingCommand("undenyProgram"));
+    CHECK(!fw::IsMutatingCommand("listDenied"));
+    const fw::DeniedProgram d{L"c:\\x.exe", L"2026-12-19T10:00:00Z", L"", 4};
+    const fw::DeniedProgram db = fw::DeniedFromJson(fw::Json::parse(fw::ToJson(d).dump()));
+    CHECK(db.path == d.path && db.deniedAt == d.deniedAt && db.blockedSince == 4);
+    CHECK(Throws([] { fw::DeniedFromJson(fw::Json::parse(R"({"deniedAt":"x"})")); }));
 }
 
 void TestCore() {
@@ -452,6 +540,50 @@ void TestCore() {
     CHECK(core.Handle("listEvents", {{"last", 10}}, false).empty());
     CHECK(ErrorCode([&] { core.Handle("listEvents", {{"last", -1}}, false); }) == "invalid");
     CHECK(ErrorCode([&] { core.Handle("naoExiste", Json::object(), false); }) == "invalid");
+    // Programas negados: sem administrador; criar regra para o programa tira da lista.
+    Json dn = core.Handle("denyProgram", {{"path", "C:\\Windows\\System32\\curl.exe"}}, false);
+    CHECK(dn["added"] == true && dn["path"] == "c:\\windows\\system32\\curl.exe");
+    CHECK(core.Handle("denyProgram", {{"path", "c:\\windows\\system32\\CURL.exe"}}, false)["added"] ==
+          false);
+    CHECK(ErrorCode([&] { core.Handle("denyProgram", {{"path", " "}}, false); }) == "invalid");
+    CHECK(ErrorCode([&] { core.Handle("denyProgram", Json::object(), false); }) == "invalid");
+    CHECK(core.Handle("listDenied", Json::object(), false).size() == 1);
+    {
+        // Um bloqueio gravado por fora (o monitor não roda sem WFP) aparece marcado.
+        fw::Database other = fw::Database::Open(TempDbPathNoReset(L"core"));
+        fw::BlockEvent e;
+        e.time = L"2099-01-01T00:00:00.000Z";
+        e.appPath = L"c:\\windows\\system32\\curl.exe";
+        e.protocol = 6;
+        other.InsertEvent(e);
+        e.appPath = L"c:\\outro.exe";
+        other.InsertEvent(e);
+    }
+    const Json evs = core.Handle("listEvents", {{"last", 10}}, false);
+    CHECK(evs.size() == 2 && evs[0]["denied"] == true && evs[1]["denied"] == false);
+
+    fw::Rule curl;
+    curl.name = L"curl 443";
+    curl.direction = fw::Direction::Out;
+    curl.protocol = fw::Protocol::Tcp;
+    curl.remotePorts = {fw::PortRange::Single(443)};
+    curl.programs = {fw::Program::FromPath(L"%SystemRoot%\\System32\\curl.exe")};
+    curl.enabled = true;
+    Json added = core.Handle("addRule", {{"rule", fw::ToJson(curl)}}, true);
+    CHECK(added["undenied"].size() == 1);
+    CHECK(core.Handle("listDenied", Json::object(), false).empty());
+    CHECK(core.Handle("listEvents", {{"last", 10}}, false)[0]["denied"] == false);
+    CHECK(core.Handle("undenyProgram", {{"path", "C:\\Windows\\System32\\curl.exe"}}, false)
+              ["removed"] == false);
+    // Regra desativada não tira da lista; ao ativar, tira.
+    const std::int64_t curlId = added["rule"]["id"].get<std::int64_t>();
+    core.Handle("setRuleEnabled", {{"id", curlId}, {"enabled", false}}, true);
+    core.Handle("denyProgram", {{"path", "C:\\Windows\\System32\\curl.exe"}}, false);
+    CHECK(core.Handle("listDenied", Json::object(), false).size() == 1);
+    CHECK(core.Handle("setRuleEnabled", {{"id", curlId}, {"enabled", true}}, true)["undenied"]
+              .size() == 1);
+    CHECK(core.Handle("listDenied", Json::object(), false).empty());
+    core.Handle("deleteRule", {{"id", curlId}}, true);
     core.Stop();
 }
 
@@ -469,6 +601,7 @@ int wmain() {
         {L"regras padrão", TestDefaultRules},
         {L"banco SQLite", TestDatabase},
         {L"bloqueios no banco", TestEvents},
+        {L"programas negados", TestDenied},
         {L"bloqueios: auxiliares", TestEventHelpers},
         {L"protocolo JSON", TestProtocolJson},
         {L"núcleo do serviço (sem WFP)", TestCore},
