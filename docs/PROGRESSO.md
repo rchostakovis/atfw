@@ -32,7 +32,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   banco SQLite (schema v1, regras padrão da tabela 7.1, eventos); monitor de eventos de rede;
   cliente do named pipe.
 - **FwService**: serviço Windows (`install`, `uninstall`, `console`); dono da WFP e do banco;
-  pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
+  pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
 - **FwTests**: testes de unidade sem administrador nem WFP (325 verificações).

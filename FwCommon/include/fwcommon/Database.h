@@ -26,8 +26,12 @@ inline constexpr int kSchemaVersion = 2;
 // Retenção do log de bloqueios: mantém só os N mais recentes (SPEC 14: em aberto).
 inline constexpr std::int64_t kMaxEvents = 100000;
 
-// %ProgramData%\Firewall\firewall.db
+// %ProgramData%\atfw\atfw.db
 std::wstring DefaultDatabasePath();
+
+// Cria %ProgramData%\atfw com ACL restrita (SYSTEM e Administradores), se não existir, e devolve
+// o caminho. Lança DatabaseError se não conseguir.
+std::wstring EnsureDataDirectory();
 
 class Database {
 public:

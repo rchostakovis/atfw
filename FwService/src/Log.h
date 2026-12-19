@@ -1,5 +1,5 @@
 #pragma once
-// Log do serviço: %ProgramData%\Firewall\service.log (e o console, no modo console).
+// Log do serviço: %ProgramData%\atfw\service.log (e o console, no modo console).
 
 #include <format>
 #include <string>

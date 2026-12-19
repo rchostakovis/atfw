@@ -174,7 +174,7 @@ Uma regra de "programa" pode referenciar vários executáveis (ex.: um programa 
 
 ### 6.2 Banco (SQLite)
 
-Arquivo em `%ProgramData%\Firewall\firewall.db`, com ACL: `SYSTEM` e `Administrators` com controle total; demais usuários sem acesso. Tabelas mínimas: `rules`, `rule_programs`, `events`, `settings`. Versionar o schema (`settings.schema_version`) e migrar ao iniciar.
+Arquivo em `%ProgramData%\atfw\atfw.db`, com ACL: `SYSTEM` e `Administrators` com controle total; demais usuários sem acesso. Tabelas mínimas: `rules`, `rule_programs`, `events`, `settings`. Versionar o schema (`settings.schema_version`) e migrar ao iniciar.
 
 ---
 

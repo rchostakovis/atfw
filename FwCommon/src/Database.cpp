@@ -189,7 +189,13 @@ std::wstring DefaultDatabasePath() {
         base = ExpandEnv(L"%ProgramData%");
     }
     CoTaskMemFree(programData);
-    return base + L"\\Firewall\\firewall.db";
+    return base + L"\\atfw\\atfw.db";
+}
+
+std::wstring EnsureDataDirectory() {
+    const std::wstring dir = ParentDirectory(DefaultDatabasePath());
+    CreateProtectedDirectory(dir);
+    return dir;
 }
 
 Database Database::Open(const std::wstring& path) {

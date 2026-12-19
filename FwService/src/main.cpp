@@ -60,6 +60,16 @@ std::wstring LogPath() {
     return db.substr(0, db.find_last_of(L'\\')) + L"\\service.log";
 }
 
+// O log abre antes do banco: a pasta (com a ACL restrita) tem de existir antes.
+void OpenLogFile(bool echoToConsole) {
+    try {
+        fw::EnsureDataDirectory();
+    } catch (const fw::DatabaseError&) {
+        // Sem a pasta, o log fica só no console; o erro aparece quando o banco abrir.
+    }
+    fwsvc::LogOpen(LogPath(), echoToConsole);
+}
+
 void SetState(DWORD state, DWORD exitCode = NO_ERROR, DWORD waitHintMs = 0) {
     static DWORD checkpoint = 1;
     g_status.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
@@ -119,7 +129,7 @@ void WINAPI ServiceMain(DWORD, LPWSTR*) {
         return;
     }
     SetState(SERVICE_START_PENDING, NO_ERROR, 30000);
-    fwsvc::LogOpen(LogPath(), false);
+    OpenLogFile(false);
 
     const DWORD code = Run({}, [] { SetState(SERVICE_RUNNING); });
     if (code == ERROR_SERVICE_SPECIFIC_ERROR) {
@@ -155,7 +165,7 @@ int RunConsole(int argc, wchar_t* argv[]) {
     }
     // Log em arquivo só no uso real (banco padrão com WFP); nos testes, só no console.
     if (options.dbPath.empty() && options.useWfp) {
-        fwsvc::LogOpen(LogPath(), true);
+        OpenLogFile(true);
     } else {
         fwsvc::LogOpen(L"", true);
     }
