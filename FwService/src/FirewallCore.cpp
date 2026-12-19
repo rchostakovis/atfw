@@ -12,6 +12,8 @@
 
 #include <fwpmu.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <format>
 #include <unordered_map>
 
@@ -37,6 +39,13 @@ fw::Json Strings(const std::vector<std::wstring>& items) {
     return out;
 }
 
+std::vector<std::wstring> AllWarnings(const std::vector<std::wstring>& a,
+                                      const std::vector<std::wstring>& b) {
+    std::vector<std::wstring> out = b;  // liberações retiradas primeiro: são as mais graves
+    out.insert(out.end(), a.begin(), a.end());
+    return out;
+}
+
 std::wstring NowIso() {
     SYSTEMTIME st{};
     GetSystemTime(&st);
@@ -59,6 +68,12 @@ void FirewallCore::Start() {
     denied_.clear();
     for (const fw::DeniedProgram& d : db_->LoadDeniedPrograms()) {
         denied_.insert(d.path);
+    }
+    programWarnings_.clear();
+    files_.clear();
+    CheckProgramsLocked();  // M8: antes de qualquer filtro, só executáveis que não mudaram
+    if (options_.watchFiles) {
+        watcher_ = std::jthread([this](std::stop_token stop) { WatchFiles(stop); });
     }
 
     if (!options_.useWfp) {
@@ -98,7 +113,11 @@ void FirewallCore::EnsureProviderAndSublayer(const fw::ProviderObjects& found) {
 }
 
 void FirewallCore::Stop() noexcept {
-    // O monitor primeiro e sem o mutex: Stop() espera callbacks, que usam o mutex.
+    // O vigia e o monitor primeiro e sem o mutex: eles usam o mutex.
+    if (watcher_.joinable()) {
+        watcher_.request_stop();
+        watcher_.join();
+    }
     monitor_.Stop();
     std::lock_guard lock(mutex_);
     if (collection_) {
@@ -119,6 +138,7 @@ void FirewallCore::Stop() noexcept {
 }
 
 void FirewallCore::ApplyLocked() {
+    CheckProgramsLocked();  // M8: executável que mudou perde a liberação antes dos filtros
     const std::vector<fw::Rule> rules = db_->LoadRules(true);
     Applied next;
     next.activeRules = rules.size();
@@ -319,7 +339,7 @@ fw::Json FirewallCore::Status() {
         {"bootFilters", bootFilters_},
         {"permitFilters", applied_.permitIds.size()},
         {"events", db_->CountEvents()},
-        {"warnings", Strings(applied_.warnings)},
+        {"warnings", Strings(AllWarnings(applied_.warnings, programWarnings_))},
     };
 }
 
@@ -377,8 +397,23 @@ fw::Json FirewallCore::SetRuleEnabled(const fw::Json& args) {
     if (enabled) {
         warnings = Validate(before);
     }
-    ChangeAndApply([&] { db_->SetRuleEnabled(id, enabled); },
-                   [&] { db_->SetRuleEnabled(id, before.enabled); });
+    // Regra de fábrica ativada por você: o executável atual é o que vale (M8).
+    std::vector<std::pair<std::wstring, std::wstring>> hashes;
+    if (enabled && before.builtin) {
+        for (const fw::Program& p : before.programs) {
+            if (p.kind == fw::ProgramKind::Path) {
+                hashes.emplace_back(p.path, CurrentHashLocked(p.path).value_or(L""));
+            }
+        }
+    }
+    ChangeAndApply(
+        [&] {
+            db_->SetRuleEnabled(id, enabled);
+            for (const auto& [path, hash] : hashes) {
+                db_->SetProgramHash(id, path, hash);
+            }
+        },
+        [&] { db_->SetRuleEnabled(id, before.enabled); });
     Log(L"rule {} \"{}\" {}", id, before.name, enabled ? L"enabled" : L"disabled");
     const fw::Rule after = RequireRule(id);
     const auto undenied = enabled ? UndenyRulePrograms(after) : std::vector<std::wstring>{};
@@ -396,6 +431,7 @@ fw::Json FirewallCore::AddRule(const fw::Json& args) {
 
     std::lock_guard lock(mutex_);
     const std::vector<std::wstring> warnings = Validate(rule);
+    HashRulePrograms(rule, nullptr);
     std::int64_t id = 0;
     ChangeAndApply([&] { id = db_->InsertRule(rule); }, [&] { db_->DeleteRule(id); });
     Log(L"rule {} \"{}\" created", id, rule.name);
@@ -414,6 +450,7 @@ fw::Json FirewallCore::UpdateRule(const fw::Json& args) {
     std::lock_guard lock(mutex_);
     const fw::Rule before = RequireRule(rule.id);
     const std::vector<std::wstring> warnings = Validate(rule);
+    HashRulePrograms(rule, &before);
     ChangeAndApply([&] { db_->UpdateRule(rule); }, [&] { db_->UpdateRule(before); });
     Log(L"rule {} \"{}\" changed", rule.id, rule.name);
     const fw::Rule after = RequireRule(rule.id);
@@ -452,6 +489,145 @@ fw::Json FirewallCore::ListEvents(const fw::Json& args) {
         out.push_back(fw::ToJson(e));
     }
     return out;
+}
+
+// --- M8: hash dos executáveis (SPEC 7.3) -------------------------------------
+
+std::optional<std::wstring> FirewallCore::CurrentHashLocked(const std::wstring& path) {
+    const std::wstring key = fw::ProgramKey(path);
+    WatchedFile entry{fw::ExpandEnv(path), {}, std::nullopt};
+    entry.stamp = fw::ReadFileStamp(entry.expanded);
+    if (entry.stamp.exists) {
+        const auto old = files_.find(key);
+        entry.hash = old != files_.end() && old->second.stamp == entry.stamp && old->second.hash
+                         ? old->second.hash
+                         : fw::Sha256File(entry.expanded);
+    }
+    files_[key] = entry;
+    return entry.hash;
+}
+
+void FirewallCore::HashRulePrograms(fw::Rule& rule, const fw::Rule* before) {
+    for (fw::Program& p : rule.programs) {
+        p.sha256.clear();  // o cliente não escolhe o hash
+        if (p.kind != fw::ProgramKind::Path) {
+            continue;
+        }
+        if (before != nullptr) {
+            const std::wstring key = fw::ProgramKey(p.path);
+            for (const fw::Program& old : before->programs) {
+                if (old.kind == fw::ProgramKind::Path && !old.sha256.empty() &&
+                    fw::ProgramKey(old.path) == key) {
+                    p.sha256 = old.sha256;  // continua sendo o executável liberado antes
+                    break;
+                }
+            }
+            if (!p.sha256.empty()) {
+                continue;
+            }
+        }
+        const auto hash = CurrentHashLocked(p.path);
+        if (!hash) {
+            throw std::invalid_argument(
+                U8(std::format(L"program not found or unreadable: {}", fw::ExpandEnv(p.path))));
+        }
+        p.sha256 = *hash;
+    }
+}
+
+bool FirewallCore::CheckProgramsLocked() {
+    const std::vector<fw::Rule> rules = db_->LoadRules(false);
+    const auto previous = std::move(files_);
+    files_.clear();
+    std::unordered_map<std::wstring, std::optional<std::wstring>> seen;
+    const auto current = [&](const std::wstring& path) -> std::optional<std::wstring> {
+        const std::wstring key = fw::ProgramKey(path);
+        if (const auto it = seen.find(key); it != seen.end()) {
+            return it->second;
+        }
+        if (const auto old = previous.find(key); old != previous.end()) {
+            files_.insert(*old);  // reaproveita o hash se a marca não mudou
+        }
+        return seen[key] = CurrentHashLocked(path);
+    };
+    const std::vector<fw::ProgramFix> fixes = fw::PlanProgramFixes(rules, current);
+    if (fixes.empty()) {
+        return false;
+    }
+
+    bool changed = false;
+    db_->InTransaction([&] {
+        for (const fw::ProgramFix& f : fixes) {
+            const std::wstring path = fw::ExpandEnv(f.path);
+            std::wstring warning;
+            switch (f.action) {
+                case fw::ProgramFix::Action::RecordHash:
+                    db_->SetProgramHash(f.ruleId, f.path, f.hash);
+                    Log(L"rule {} \"{}\": executable hash recorded: {}", f.ruleId, f.ruleName, path);
+                    break;
+                case fw::ProgramFix::Action::RemoveProgram:
+                    db_->RemoveProgram(f.ruleId, f.path);
+                    warning = std::format(L"rule {} \"{}\": executable changed, program removed "
+                                          L"from the rule: {}",
+                                          f.ruleId, f.ruleName, path);
+                    break;
+                case fw::ProgramFix::Action::DeleteRule:
+                    db_->DeleteRule(f.ruleId);
+                    warning = std::format(L"rule {} \"{}\" deleted: executable changed: {}",
+                                          f.ruleId, f.ruleName, path);
+                    break;
+                case fw::ProgramFix::Action::DisableRule:
+                    db_->SetRuleEnabled(f.ruleId, false);
+                    warning = std::format(L"built-in rule {} \"{}\" disabled: executable changed: {}",
+                                          f.ruleId, f.ruleName, path);
+                    break;
+            }
+            if (!warning.empty()) {
+                changed = true;
+                Log(L"{}", warning);
+                programWarnings_.push_back(std::format(L"{} {}", NowIso(), warning));
+                if (programWarnings_.size() > 20) {
+                    programWarnings_.erase(programWarnings_.begin());
+                }
+            }
+        }
+    });
+    return changed;
+}
+
+bool FirewallCore::FilesChangedLocked() {
+    for (const auto& [key, file] : files_) {
+        if (fw::ReadFileStamp(file.expanded) != file.stamp) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void FirewallCore::WatchFiles(std::stop_token stop) {
+    std::mutex waitMutex;
+    std::condition_variable_any wake;
+    std::unique_lock waitLock(waitMutex);
+    while (!stop.stop_requested()) {
+        wake.wait_for(waitLock, stop, std::chrono::seconds(1), [] { return false; });
+        if (stop.stop_requested()) {
+            break;
+        }
+        std::lock_guard lock(mutex_);
+        if (!db_ || !FilesChangedLocked()) {
+            continue;
+        }
+        try {
+            ApplyLocked();  // confere os hashes e, se algo mudou, refaz os filtros
+        } catch (const std::exception& e) {
+            Log(L"failed to re-check the allowed executables: {}", fw::FromUtf8(e.what()));
+        }
+    }
+}
+
+void FirewallCore::CheckPrograms() {
+    std::lock_guard lock(mutex_);
+    ApplyLocked();
 }
 
 bool FirewallCore::IsDeniedLocked(const std::wstring& appPath) const {

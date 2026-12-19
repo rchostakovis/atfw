@@ -8,6 +8,7 @@
 #include "fwcommon/Database.h"
 #include "fwcommon/DefaultRules.h"
 #include "fwcommon/NetEvents.h"
+#include "fwcommon/ProgramCheck.h"
 #include "fwcommon/Protocol.h"
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Guids.h"
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <cwctype>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <stdexcept>
 #include <string>
@@ -384,7 +386,7 @@ void TestDenied() {
     const std::wstring path = TempDbPath(L"denied");
     {
         fw::Database db = fw::Database::Open(path);
-        CHECK(db.SchemaVersion() == 2);
+        CHECK(db.SchemaVersion() == fw::kSchemaVersion);
         CHECK(db.LoadDeniedPrograms().empty());
         CHECK(db.DenyProgram(L"C:\\Jogos\\Jogo.exe"));
         CHECK(!db.DenyProgram(L"c:\\jogos\\jogo.exe"));  // mesma chave
@@ -419,12 +421,13 @@ void TestDenied() {
         CHECK(db.LoadDeniedPrograms().size() == 1);
     }
 
-    // Migração v1 -> v2: banco antigo sem a tabela.
+    // Migração v1 -> v3: banco antigo sem a tabela de negados e com a coluna signer.
     {
         sqlite3* raw = nullptr;
         CHECK(sqlite3_open16(path.c_str(), &raw) == SQLITE_OK);
         CHECK(sqlite3_exec(raw,
                            "DROP INDEX events_app; DROP TABLE denied_programs; "
+                           "ALTER TABLE rule_programs RENAME COLUMN sha256 TO signer; "
                            "UPDATE settings SET value='1' WHERE key='schema_version';",
                            nullptr, nullptr, nullptr) == SQLITE_OK);
         sqlite3_close(raw);
@@ -432,8 +435,10 @@ void TestDenied() {
     {
         fw::Database db = fw::Database::Open(path);
         CHECK(!db.WasCreated());
-        CHECK(db.SchemaVersion() == 2);
+        CHECK(db.SchemaVersion() == fw::kSchemaVersion);
         CHECK(db.LoadRules(false).size() == 12);  // regras mantidas
+        CHECK(db.SetProgramHash(11, L"%SystemRoot%\\System32\\OpenSSH\\sshd.exe", L"ab"));
+        CHECK(db.GetRule(11)->programs[0].sha256 == L"ab");  // coluna renomeada
         CHECK(db.CountEvents() == 3);             // eventos mantidos
         CHECK(db.LoadDeniedPrograms().empty());
         CHECK(db.DenyProgram(L"C:\\Jogos\\Jogo.exe"));
@@ -551,7 +556,7 @@ void TestProtocolJson() {
 }
 
 void TestCore() {
-    fwsvc::FirewallCore core({TempDbPath(L"core"), false});
+    fwsvc::FirewallCore core({TempDbPath(L"core"), false, false});
     core.Start();
     using fw::Json;
 
@@ -581,38 +586,42 @@ void TestCore() {
     rule.protocol = fw::Protocol::Tcp;
     rule.remotePorts = {fw::PortRange::Single(443)};
     rule.programs = {fw::Program::FromPath(L"%SystemRoot%\\System32\\curl.exe")};
+    rule.programs[0].sha256 = L"0000";  // o cliente não escolhe o hash (M8)
     rule.enabled = true;
     r = core.Handle("addRule", {{"rule", fw::ToJson(rule)}}, true);
     const std::int64_t id = r["rule"]["id"].get<std::int64_t>();
     CHECK(id == 13);
     CHECK(r["rule"]["category"] == "user" && r["rule"]["builtin"] == false);
     CHECK(r["warnings"].empty());
+    const std::string curlHash = r["rule"]["programs"][0]["sha256"].get<std::string>();
+    CHECK(fw::FromUtf8(curlHash) ==
+          fw::Sha256File(fw::ExpandEnv(L"%SystemRoot%\\System32\\curl.exe")).value_or(L"?"));
 
-    // Programa inexistente: aceito, com aviso.
+    // Programa inexistente: recusado (sem executável não há hash a liberar; M8).
     fw::Rule ghost = rule;
     ghost.name = L"fantasma";
     ghost.programs = {fw::Program::FromPath(L"C:\\nao\\existe.exe")};
-    r = core.Handle("addRule", {{"rule", fw::ToJson(ghost)}}, true);
-    CHECK(r["warnings"].size() == 2);
-    const std::int64_t ghostId = r["rule"]["id"].get<std::int64_t>();
+    CHECK(ErrorCode([&] { core.Handle("addRule", {{"rule", fw::ToJson(ghost)}}, true); }) ==
+          "invalid");
 
     // Regra inconsistente: recusada, nada gravado.
     fw::Rule bad = rule;
     bad.protocol = fw::Protocol::Icmp;
     CHECK(ErrorCode([&] { core.Handle("addRule", {{"rule", fw::ToJson(bad)}}, true); }) == "invalid");
-    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 14);
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 13);
 
-    // Alterar.
+    // Alterar: o hash do programa que continua na regra é mantido.
     rule.id = id;
     rule.remotePorts = fw::ParsePortList(L"443, 8443");
+    rule.programs[0].sha256.clear();
     r = core.Handle("updateRule", {{"rule", fw::ToJson(rule)}}, true);
     CHECK(r["rule"]["remotePorts"] == "443, 8443");
     CHECK(r["rule"]["category"] == "user");
+    CHECK(r["rule"]["programs"][0]["sha256"] == curlHash);
 
     // Excluir: regra do produto não; do usuário sim.
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, true); }) == "invalid");
     CHECK(core.Handle("deleteRule", {{"id", id}}, true)["deleted"] == id);
-    CHECK(core.Handle("deleteRule", {{"id", ghostId}}, true)["deleted"] == ghostId);
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", id}}, true); }) == "not_found");
     CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 12);
 
@@ -666,6 +675,146 @@ void TestCore() {
     core.Stop();
 }
 
+void TestProgramCheck() {
+    // SHA-256 conhecido ("abc") e arquivo inexistente.
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / L"atfw-test-programs";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const std::wstring abc = (dir / L"abc.txt").wstring();
+    std::ofstream(abc, std::ios::binary) << "abc";
+    CHECK(fw::Sha256File(abc) ==
+          L"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(!fw::Sha256File((dir / L"nada.exe").wstring()));
+
+    // Marca do arquivo: igual sem mudança; diferente depois de escrever.
+    const fw::FileStamp s1 = fw::ReadFileStamp(abc);
+    CHECK(s1.exists && s1.size == 3 && s1 == fw::ReadFileStamp(abc));
+    std::ofstream(abc, std::ios::binary | std::ios::app) << "d";
+    const fw::FileStamp s2 = fw::ReadFileStamp(abc);
+    CHECK(s2.exists && s2 != s1 && s2.size == 4);
+    if (s1.usn != 0) {
+        CHECK(s2.usn > s1.usn);  // NTFS com diário (o normal no C:)
+    }
+    CHECK(!fw::ReadFileStamp((dir / L"nada.exe").wstring()).exists);
+
+    // Plano (função pura).
+    const auto rule = [](std::int64_t id, bool builtin, bool enabled,
+                         std::vector<fw::Program> programs) {
+        fw::Rule r;
+        r.id = id;
+        r.name = L"r" + std::to_wstring(id);
+        r.builtin = builtin;
+        r.enabled = enabled;
+        r.programs = std::move(programs);
+        return r;
+    };
+    const auto path = [](const wchar_t* p, const wchar_t* hash) {
+        fw::Program prog = fw::Program::FromPath(p);
+        prog.sha256 = hash;
+        return prog;
+    };
+    const std::vector<fw::Rule> rules = {
+        rule(1, false, true, {path(L"C:\\igual.exe", L"h1")}),                      // nada
+        rule(2, false, true, {path(L"C:\\mudou.exe", L"h1")}),                      // exclui
+        rule(3, false, true, {path(L"C:\\mudou.exe", L"h1"), path(L"C:\\igual.exe", L"h1"),
+                              fw::Program::FromService(L"Dnscache")}),              // tira 1
+        rule(4, false, false, {path(L"C:\\sumiu.exe", L"h1")}),                     // exclui
+        rule(5, false, true, {path(L"C:\\novo.exe", L"")}),                         // grava
+        rule(6, true, true, {path(L"C:\\mudou.exe", L"h1")}),                       // desativa
+        rule(7, true, false, {path(L"C:\\mudou.exe", L"h1")}),                      // nada
+        rule(8, false, true, {path(L"C:\\sumiu.exe", L"")}),                        // nada
+        rule(9, false, true, {fw::Program::AnyProgram()}),                          // nada
+    };
+    const auto current = [](const std::wstring& p) -> std::optional<std::wstring> {
+        if (p == L"C:\\igual.exe") return L"h1";
+        if (p == L"C:\\mudou.exe") return L"h2";
+        if (p == L"C:\\novo.exe") return L"h9";
+        return std::nullopt;
+    };
+    using A = fw::ProgramFix::Action;
+    const auto fixes = fw::PlanProgramFixes(rules, current);
+    CHECK(fixes.size() == 5);
+    if (fixes.size() == 5) {
+        CHECK(fixes[0].action == A::DeleteRule && fixes[0].ruleId == 2);
+        CHECK(fixes[1].action == A::RemoveProgram && fixes[1].ruleId == 3 &&
+              fixes[1].path == L"C:\\mudou.exe");
+        CHECK(fixes[2].action == A::DeleteRule && fixes[2].ruleId == 4);
+        CHECK(fixes[3].action == A::RecordHash && fixes[3].ruleId == 5 && fixes[3].hash == L"h9");
+        CHECK(fixes[4].action == A::DisableRule && fixes[4].ruleId == 6);
+    }
+
+    // No serviço: executável liberado é trocado -> a regra some; regra com outro programa só
+    // perde aquele; hash que faltava é gravado.
+    const std::wstring app = (dir / L"app.exe").wstring();
+    std::filesystem::copy_file(fw::ExpandEnv(L"%SystemRoot%\\System32\\curl.exe"), app);
+    const std::wstring dbPath = TempDbPath(L"programs");
+    fwsvc::FirewallCore core({dbPath, false, false});
+    core.Start();
+    using fw::Json;
+    fw::Rule only;
+    only.name = L"app";
+    only.direction = fw::Direction::Out;
+    only.protocol = fw::Protocol::Tcp;
+    only.programs = {fw::Program::FromPath(app)};
+    only.enabled = true;
+    const std::int64_t onlyId = core.Handle("addRule", {{"rule", fw::ToJson(only)}}, true)
+                                    ["rule"]["id"].get<std::int64_t>();
+    fw::Rule both = only;
+    both.name = L"app + curl";
+    both.programs.push_back(fw::Program::FromPath(L"%SystemRoot%\\System32\\curl.exe"));
+    const std::int64_t bothId = core.Handle("addRule", {{"rule", fw::ToJson(both)}}, true)
+                                    ["rule"]["id"].get<std::int64_t>();
+    core.CheckPrograms();
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 14);  // nada mudou
+
+    std::ofstream(app, std::ios::binary | std::ios::app) << "x";  // "nova versão"
+    core.CheckPrograms();
+    const Json all = core.Handle("listRules", {{"all", true}}, false);
+    CHECK(all.size() == 13);
+    bool onlyGone = true;
+    for (const auto& r : all) {
+        onlyGone = onlyGone && r["id"] != onlyId;
+        if (r["id"] == bothId) {
+            CHECK(r["programs"].size() == 1);
+            CHECK(r["programs"][0]["path"] == "%SystemRoot%\\System32\\curl.exe");
+        }
+    }
+    CHECK(onlyGone);
+    const Json warnings = core.Handle("status", Json::object(), false)["warnings"];
+    CHECK(warnings.size() == 2);
+
+    // Banco antigo (hash vazio): o hash é gravado ao conferir.
+    {
+        fw::Database other = fw::Database::Open(TempDbPathNoReset(L"programs"));
+        fw::Rule old = only;
+        old.name = L"antiga";
+        old.programs = {fw::Program::FromPath(L"%SystemRoot%\\System32\\curl.exe")};
+        other.InsertRule(old);
+    }
+    core.CheckPrograms();
+    const Json after = core.Handle("listRules", {{"all", true}}, false);
+    CHECK(after.back()["name"] == "antiga" && after.back()["programs"][0]["sha256"].get<std::string>().size() == 64);
+    core.Stop();
+
+    // O vigia (thread de 1 s) percebe a troca sozinho.
+    {
+        const std::wstring app2 = (dir / L"app2.exe").wstring();
+        std::filesystem::copy_file(fw::ExpandEnv(L"%SystemRoot%\\System32\\curl.exe"), app2);
+        fwsvc::FirewallCore watched({TempDbPath(L"watch"), false, true});
+        watched.Start();
+        fw::Rule r2 = only;
+        r2.programs = {fw::Program::FromPath(app2)};
+        watched.Handle("addRule", {{"rule", fw::ToJson(r2)}}, true);
+        CHECK(watched.Handle("listRules", {{"all", true}}, false).size() == 13);
+        std::ofstream(app2, std::ios::binary | std::ios::app) << "x";
+        Sleep(2500);
+        CHECK(watched.Handle("listRules", {{"all", true}}, false).size() == 12);
+        watched.Stop();
+    }
+    std::filesystem::remove_all(dir);
+}
+
 }  // namespace
 
 int wmain() {
@@ -685,6 +834,7 @@ int wmain() {
         {L"bloqueios: auxiliares", TestEventHelpers},
         {L"protocolo JSON", TestProtocolJson},
         {L"núcleo do serviço (sem WFP)", TestCore},
+        {L"executáveis: hash e conferência (M8)", TestProgramCheck},
     };
 
     for (const TestCase& t : tests) {

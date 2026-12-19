@@ -21,7 +21,7 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-inline constexpr int kSchemaVersion = 2;
+inline constexpr int kSchemaVersion = 3;
 
 // Retenção do log de bloqueios: mantém só os N mais recentes (SPEC 14: em aberto).
 inline constexpr std::int64_t kMaxEvents = 100000;
@@ -63,6 +63,11 @@ public:
     // Apaga uma regra (e seus programas). Retorna false se ela não existir.
     // Não verifica `builtin`: quem chama decide (regras do produto só podem ser desativadas).
     bool DeleteRule(std::int64_t id);
+
+    // M8: grava o hash de um programa (caminho exatamente como está na regra) e tira um programa
+    // de uma regra. Retornam false se nada mudou.
+    bool SetProgramHash(std::int64_t ruleId, const std::wstring& path, const std::wstring& sha256);
+    bool RemoveProgram(std::int64_t ruleId, const std::wstring& path);
 
     // Executa `body` numa transação (BEGIN IMMEDIATE / COMMIT; ROLLBACK se lançar).
     void InTransaction(const std::function<void()>& body);

@@ -89,7 +89,10 @@ void PrintRules(const std::vector<fw::Rule>& rules, bool all) {
             std::wprintf(L"        programs: (none; rule has no effect)\n");
         }
         for (const fw::Program& p : r.programs) {
-            if (p.kind != fw::ProgramKind::Any) {
+            if (p.kind == fw::ProgramKind::Path && !p.sha256.empty()) {
+                std::wprintf(L"        program: %s  (sha256 %s...)\n", fw::Describe(p).c_str(),
+                             p.sha256.substr(0, 12).c_str());
+            } else if (p.kind != fw::ProgramKind::Any) {
                 std::wprintf(L"        program: %s\n", fw::Describe(p).c_str());
             }
         }

@@ -33,6 +33,7 @@
     <ClCompile Include="src\DefaultRules.cpp" />
     <ClCompile Include="src\NetEvents.cpp" />
     <ClCompile Include="src\PipeClient.cpp" />
+    <ClCompile Include="src\ProgramCheck.cpp" />
     <ClCompile Include="src\Protocol.cpp" />
     <ClCompile Include="src\RuleText.cpp" />
     <ClCompile Include="src\Console.cpp" />
@@ -52,6 +53,7 @@
     <ClInclude Include="include\fwcommon\Guids.h" />
     <ClInclude Include="include\fwcommon\NetEvents.h" />
     <ClInclude Include="include\fwcommon\PipeClient.h" />
+    <ClInclude Include="include\fwcommon\ProgramCheck.h" />
     <ClInclude Include="include\fwcommon\Protocol.h" />
     <ClInclude Include="include\fwcommon\Rule.h" />
     <ClInclude Include="include\fwcommon\RuleText.h" />

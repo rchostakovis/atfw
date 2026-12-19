@@ -83,6 +83,11 @@ CREATE TABLE denied_programs (
 CREATE INDEX events_app ON events(app_path COLLATE NOCASE);
 )sql";
 
+// v3 (M8): o assinante (nunca usado) dá lugar ao hash do executável (SPEC 7.3).
+constexpr const char* kSchemaV3 = R"sql(
+ALTER TABLE rule_programs RENAME COLUMN signer TO sha256;
+)sql";
+
 // --- Helpers --------------------------------------------------------------
 
 std::string Utf8(const std::wstring& s) { return ToUtf8(s); }
@@ -288,6 +293,9 @@ void Database::Migrate() {
         if (version < 2) {
             Exec(kSchemaV2);
         }
+        if (version < 3) {
+            Exec(kSchemaV3);
+        }
         Statement s(db_,
                     "INSERT INTO settings(key, value) VALUES('schema_version', ?1) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
@@ -345,13 +353,13 @@ std::int64_t Database::InsertRule(const Rule& rule) {
 void Database::InsertPrograms(std::int64_t ruleId, const std::vector<Program>& programs) {
     for (const Program& p : programs) {
         Statement ps(db_,
-                     "INSERT INTO rule_programs(rule_id, kind, path, service_name, signer) "
+                     "INSERT INTO rule_programs(rule_id, kind, path, service_name, sha256) "
                      "VALUES (?1, ?2, ?3, ?4, ?5)");
         ps.Bind(1, ruleId)
             .Bind(2, std::wstring(ToText(p.kind)))
             .Bind(3, p.path)
             .Bind(4, p.serviceName)
-            .Bind(5, p.signer);
+            .Bind(5, p.sha256);
         ps.Step();
     }
 }
@@ -403,6 +411,21 @@ bool Database::UpdateRule(const Rule& rule) {
 bool Database::DeleteRule(std::int64_t id) {
     Statement s(db_, "DELETE FROM rules WHERE id = ?1");
     s.Bind(1, id).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+bool Database::SetProgramHash(std::int64_t ruleId, const std::wstring& path,
+                              const std::wstring& sha256) {
+    Statement s(db_,
+                "UPDATE rule_programs SET sha256 = ?3 "
+                "WHERE rule_id = ?1 AND kind = 'path' AND path = ?2");
+    s.Bind(1, ruleId).Bind(2, path).Bind(3, sha256).Step();
+    return sqlite3_changes(db_) > 0;
+}
+
+bool Database::RemoveProgram(std::int64_t ruleId, const std::wstring& path) {
+    Statement s(db_, "DELETE FROM rule_programs WHERE rule_id = ?1 AND kind = 'path' AND path = ?2");
+    s.Bind(1, ruleId).Bind(2, path).Step();
     return sqlite3_changes(db_) > 0;
 }
 
@@ -467,7 +490,7 @@ std::vector<Rule> Database::QueryRules(const char* where, std::int64_t arg) cons
     }
 
     Statement ps(db_,
-                 "SELECT kind, path, service_name, signer FROM rule_programs "
+                 "SELECT kind, path, service_name, sha256 FROM rule_programs "
                  "WHERE rule_id = ?1 ORDER BY id");
     for (Rule& r : rules) {
         ps.Reset();
@@ -481,7 +504,7 @@ std::vector<Rule> Database::QueryRules(const char* where, std::int64_t arg) cons
             }
             p.path = ps.Text(1);
             p.serviceName = ps.Text(2);
-            p.signer = ps.Text(3);
+            p.sha256 = ps.Text(3);
             r.programs.push_back(std::move(p));
         }
     }

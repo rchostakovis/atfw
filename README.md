@@ -3,7 +3,7 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M7b — persistent and boot-time filters).
+> **Status:** early development (milestone M8 — allowed executables are pinned by SHA-256; a changed executable loses its rule).
 > Filters are *persistent*: they stay in effect when the service is stopped and after a reboot.
 > To turn the firewall off, use `fw panic` (or `FwService.exe uninstall`).
 

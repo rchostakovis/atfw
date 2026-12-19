@@ -160,7 +160,7 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 | `program_kind` | enum | `any`, `path`, `service` |
 | `program_path` | texto | caminho completo (quando `path`) |
 | `service_name` | texto | nome curto do serviço (quando `service`), ex.: `Dnscache` |
-| `signer` | texto, opcional | assinante digital esperado do executável (ver 7.3) |
+| `sha256` | texto | hash do executável liberado (quando `path`; ver 7.3) |
 | `protocol` | enum | `tcp`, `udp`, `tcp_udp`, `icmp`, `icmpv6`, `any` |
 | `remote_ports` | lista | portas e faixas, ex.: `443`, `1024-65535` |
 | `local_ports` | lista | idem |
@@ -170,7 +170,7 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 | `builtin` | bool | veio com o produto (não pode ser apagada, só desativada) |
 | `created_at` / `updated_at` | data/hora | |
 
-Uma regra de "programa" pode referenciar vários executáveis (ex.: um programa e seu atualizador). Implementação sugerida: tabela `rule_programs (rule_id, kind, path, service_name, signer)`.
+Uma regra de "programa" pode referenciar vários executáveis (ex.: um programa e seu atualizador). Implementação sugerida: tabela `rule_programs (rule_id, kind, path, service_name, sha256)`.
 
 ### 6.2 Banco (SQLite)
 
@@ -216,9 +216,15 @@ Sem detecção automática de programas. Quando o usuário libera um programa a 
 
 ### 7.3 Riscos de identificação por caminho
 
-- **Caminhos com versão** (ex.: `...\Discord\app-1.0.9175\Discord.exe`): a WFP compara o caminho exato, sem curinga. Quando houver bloqueio de um executável com mesmo nome e pasta-base de um programa já liberado, a interface deve oferecer **atualizar a regra**.
-- **Pastas graváveis pelo usuário** (`AppData`, `Downloads`, `Desktop`, `Temp`): avisar ao criar a regra, porque outro programa pode sobrescrever o executável e herdar a permissão.
-- **Assinatura digital (opcional, etapa M8):** guardar o assinante (`WinVerifyTrust` + leitura do certificado) ao criar a regra; o serviço monitora o arquivo e **suspende a regra** se o assinante mudar ou a assinatura deixar de ser válida.
+Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho exato** (pasta + arquivo) **e pelo SHA-256** do executável. Sem aprovação de mudança, sem reconhecer versões.
+
+- **Caminho diferente** (nova versão em outra pasta, programa movido): é outro programa. Fica bloqueado e gera o aviso normal; a regra antiga continua apontando para o caminho velho.
+- **Hash diferente** (atualização no mesmo lugar, executável substituído ou apagado): a liberação **deixa de valer**. Regra do usuário: é **excluída** (ou, se tiver outros programas, perde só aquele); regra de fábrica: é **desativada** (ativá-la de novo grava o hash atual). Fica registrado no log e nos avisos do `fw status`. O programa volta a ser um desconhecido: o próximo bloqueio gera o aviso, e "Liberar" cria uma regra nova com o hash novo.
+- **Quando confere:** ao criar ou alterar a regra (o serviço calcula o hash; o do cliente é ignorado; executável inexistente é recusado), ao iniciar o serviço (o arquivo pode ter mudado com ele parado), a cada aplicação das regras e **a cada segundo**, pela marca do arquivo (id, tamanho, datas e o **USN** do NTFS, que um programa comum não forja); se a marca mudou, recalcula o hash.
+- **Bancos antigos** e regras de fábrica sem hash: o hash é gravado na primeira conferência (confiança no primeiro uso).
+- Não vale para `svc:<serviço>`, `System` nem "qualquer programa".
+- **Limite:** a WFP decide cada conexão no kernel, só pelo caminho; o hash não é conferido a cada conexão (exigiria o driver da fase 2). Entre a troca do arquivo e a retirada dos filtros há uma janela de até ~1 s.
+- Descartados: aviso de pasta gravável (o hash já detecta a troca) e verificação de assinatura digital.
 
 ---
 
@@ -303,7 +309,7 @@ Telas mínimas da fase 1:
 | **M6b** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
 | **M7a** | `fw panic` | Com o serviço ativo, `fw panic` restaura a rede, deixa o serviço parado e em inicialização manual; repetir não dá erro |
 | **M7b** | Persistência + filtro de boot + reconciliação ao iniciar | Após reiniciar a VM, a proteção vale antes do login; parar o serviço mantém o bloqueio; `fw panic` restaura a rede |
-| **M8** | Avisos de caminho gravável, regras com caminho versionado, verificação de assinatura | Trocar o executável de uma regra com assinante faz a regra ser suspensa |
+| **M8** | Hash SHA-256 do executável liberado; executável alterado perde a liberação (seção 7.3) | Trocar o executável de uma regra faz a regra ser excluída em até ~1 s (e ao iniciar, se trocado com o serviço parado); "Liberar" no aviso cria uma regra nova |
 
 ---
 

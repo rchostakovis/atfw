@@ -4,6 +4,7 @@
 #include "Commands.h"
 
 #include "fwcommon/NetEvents.h"
+#include "fwcommon/ProgramCheck.h"
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Security.h"
 #include "fwcommon/Text.h"
@@ -16,6 +17,7 @@
 
 #include <cstdio>
 #include <cwchar>
+#include <format>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -171,7 +173,21 @@ int TestRun(int argc, wchar_t* argv[]) {
     // Monta e valida todos os filtros antes de tocar na WFP.
     std::vector<fw::FilterSpec> specs = fw::BuildBlockAllFilters();
     std::vector<std::wstring> warnings;
-    for (const fw::Rule& rule : rules) {
+    for (fw::Rule& rule : rules) {
+        // M8: executável diferente do liberado não entra (o banco fica como está; quem exclui a
+        // regra é o serviço).
+        std::erase_if(rule.programs, [&](const fw::Program& p) {
+            if (p.kind != fw::ProgramKind::Path || p.sha256.empty()) {
+                return false;
+            }
+            const std::wstring path = fw::ExpandEnv(p.path);
+            if (fw::Sha256File(path) == p.sha256) {
+                return false;
+            }
+            warnings.push_back(std::format(L"rule \"{}\": executable changed, ignored: {}",
+                                           rule.name, path));
+            return true;
+        });
         try {
             for (fw::FilterSpec& spec : fw::BuildRuleFilters(rule, warnings)) {
                 specs.push_back(std::move(spec));

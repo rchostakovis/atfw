@@ -3,6 +3,7 @@
 
 #include "fwcommon/Database.h"
 #include "fwcommon/NetEvents.h"
+#include "fwcommon/ProgramCheck.h"
 #include "fwcommon/Protocol.h"
 #include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpEngine.h"
@@ -14,7 +15,10 @@
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
+#include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -36,6 +40,7 @@ public:
     struct Options {
         std::wstring dbPath;  // vazio = banco padrão
         bool useWfp = true;   // false: só banco e pipe (testes sem administrador)
+        bool watchFiles = true;  // vigia os executáveis liberados a cada segundo (M8)
     };
 
     explicit FirewallCore(Options options);
@@ -47,6 +52,10 @@ public:
     void Start();
     // Para o monitor e fecha a sessão. Os filtros persistentes continuam valendo (SPEC 5.5).
     void Stop() noexcept;
+
+    // M8: confere agora os executáveis das regras (o vigia faz isso sozinho a cada segundo
+    // quando algum arquivo muda) e reaplica as regras se alguma mudou. Para testes.
+    void CheckPrograms();
 
     // Executa um comando do protocolo. `elevatedAdmin`: o cliente é administrador elevado.
     // Lança RequestError.
@@ -70,6 +79,19 @@ private:
     // Depois, noutra transação, cria os nega-tudo de boot que faltarem (falha = só aviso).
     // Exige mutex_. Lança WfpError (estado anterior mantido) ou DatabaseError.
     void ApplyLocked();
+
+    // M8 (SPEC 7.3): confere o hash dos executáveis das regras e corrige o banco: grava o hash
+    // que faltar; programa que mudou tira a liberação (regra do usuário excluída ou sem aquele
+    // programa; regra de fábrica desativada). Exige mutex_. Retorna true se alguma regra mudou.
+    bool CheckProgramsLocked();
+    // Hash atual de um caminho de programa, pelo cache (recalcula só se a marca do arquivo mudou).
+    std::optional<std::wstring> CurrentHashLocked(const std::wstring& path);
+    // Preenche o hash dos programas de caminho de uma regra nova/alterada; `before`: a regra como
+    // estava (mantém o hash de um programa que continua nela). Lança std::invalid_argument se um
+    // executável não existir.
+    void HashRulePrograms(fw::Rule& rule, const fw::Rule* before);
+    void WatchFiles(std::stop_token stop);
+    bool FilesChangedLocked();
     void EnsureProviderAndSublayer(const fw::ProviderObjects& found);
     void OnBlock(const fw::BlockEvent& event);
 
@@ -107,6 +129,15 @@ private:
     Applied applied_;
     std::unordered_set<std::wstring> denied_;  // chaves (ProgramKey) da lista de negados
     std::wstring startedAt_;
+
+    struct WatchedFile {
+        std::wstring expanded;  // caminho com as %VARIÁVEIS% expandidas
+        fw::FileStamp stamp;
+        std::optional<std::wstring> hash;
+    };
+    std::unordered_map<std::wstring, WatchedFile> files_;  // por ProgramKey
+    std::vector<std::wstring> programWarnings_;  // liberações retiradas desde o início
+    std::jthread watcher_;
 
     std::mutex sinksMutex_;
     std::map<int, EventSink> sinks_;

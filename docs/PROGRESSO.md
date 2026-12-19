@@ -16,17 +16,18 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
 | **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
 | **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | `c85c55e` | [TESTE-M7b.md](TESTE-M7b.md) |
-| M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
+| **M8** — hash do executável liberado | ✅ aceita | (a commitar) | [TESTE-M8.md](TESTE-M8.md) |
 
 ## Próximo passo
 
-1. Conferir na VM a FwUI multilíngue (inglês padrão, pt-BR, espanhol): o `FwUI.exe` novo já está lá.
-2. Escolher a próxima frente: M8 (caminhos graváveis/versionados, assinatura) ou uma das pendências
-   (proteção contra adulteração por administrador: ACL nos filtros/serviço e vigiar mudanças na WFP).
+1. Decidir o limite da M8: com o serviço parado (e do boot até ele subir) as permissões persistentes
+   continuam valendo para um executável alterado.
+2. Depois: proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
+   ou uma das pendências.
 
 ## O que existe hoje
 
-- **Banco**: schema **v2** (M6a: tabela `denied_programs`; migração automática do v1).
+- **Banco**: schema **v3** (M6a: tabela `denied_programs`; M8: `rule_programs.sha256`); migração automática.
 - **FwCommon** (lib): GUIDs do provider/sublayer; RAII da WFP (engine, transação); modelo de regra
   e conversão texto/JSON; tradução regra → filtros (app id, serviço por SID, portas, endereços, ICMP);
   banco SQLite (schema v1, regras padrão da tabela 7.1, eventos); monitor de eventos de rede;
@@ -35,7 +36,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (325 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (349 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -58,6 +59,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Filtros de boot recusados | só aviso (log e status); o serviço segue com os persistentes | decisão de 2026-12-19 |
 | `fw test-run` com o firewall instalado | recusa e manda rodar `fw panic` antes | decisão de 2026-12-19 |
 | Idioma do `fw.exe` e do serviço | **só inglês** (a FwUI é multilíngue) | decisão de 2026-12-19 |
+| Identificação do programa (M8) | **caminho exato + SHA-256**; executável alterado: regra do usuário excluída (ou perde o programa), de fábrica desativada; sem aprovação da mudança | nada novo sai sem o usuário liberar; decisão de 2026-12-19 |
 | Quais bloqueios avisam | só **saída**; **não** System nem `svchost.exe` | entrada é ruído; negar svchost silenciaria todos os serviços |
 | "Não liberar" no aviso | **para sempre** (lista de programas negados no banco); a interface lista os negados e permite liberar depois | decisão do usuário em 2026-12-18 |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |
@@ -84,14 +86,20 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 ## Pendências e melhorias anotadas
 
 - [ ] Mostrar a grafia real dos caminhos nos bloqueios (hoje em minúsculas).
-- [ ] Identificar o serviço por trás de `svchost.exe` nos bloqueios (SID do evento). Hoje o `svchost.exe`
-      não gera aviso na FwUI e negá-lo silenciaria todos os serviços.
-- [ ] Caminhos com versão (Defender, Discord...) e pastas graváveis — M8.
+- [~] ~~Identificar o serviço por trás de `svchost.exe` nos bloqueios~~: **não será feito** (decisão de
+      2026-12-19). O evento da WFP não traz PID nem serviço; só daria por tentativa (tabela de sockets, como o
+      `netstat -b`), sem garantia. O `svchost.exe` segue sem aviso; serviços são liberados com `svc:<nome>`.
+- [x] Caminhos com versão e pastas graváveis — resolvido na M8 pelo hash: caminho ou hash diferente = programa
+      novo (sem "atualizar a regra", sem aviso de pasta gravável, sem assinatura digital).
 - [ ] DHCP v4 também gera filtros nas camadas IPv6 (e DHCPv6 nas IPv4): inofensivo, mas dá para limitar
       por família.
 - [ ] Proteção contra adulteração por **administrador** (hoje só contra processos sem elevação): ACL nos
       filtros WFP e no serviço restrita ao SYSTEM; vigiar mudanças na WFP (`FwpmFilterSubscribeChanges`)
       e recriar/avisar. Não impede um administrador determinado (conversa de 2026-12-19).
+- [x] **FwUI caía ao parar o serviço** (2026-12-19): fechar a conexão com o pipe quebrado lançava `IOException`
+      na thread de bloqueios. Fechar a conexão agora não falha e a thread sobrevive a qualquer erro; conferido na VM
+      (continua na bandeja e reconecta).
+- [ ] Avisos do `fw status` com horário em UTC: mostrar na hora local.
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
@@ -100,7 +108,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       (padrão)**, **pt-BR** e **espanhol**. O idioma é escolhido na aba Status (não segue o Windows), vale na
       hora e fica gravado em `HKCU\Software\AnotherTinyFirewall\FwUI` (`Language`); a cópia elevada recebe
       `--lang`. No XAML: `{l:Tr Chave}`; no código: `Loc.T("Chave", ...)`. Testado no host (serviço `--no-wfp`
-      + `--demo-block`), falta conferir na VM.
+      + `--demo-block`) e **conferido na VM** em 2026-12-19.
 - [x] **Mensagens do `fw.exe` e do `FwService.exe` só em inglês** (2026-12-19): console, log do serviço,
       avisos e erros do pipe, nomes dos filtros na WFP (`atfw: block all`) e regras de fábrica de bancos
       novos. Mensagens do Windows vêm em inglês quando o pacote de idioma existe. Bancos já criados mantêm

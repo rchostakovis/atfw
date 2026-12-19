@@ -1,7 +1,7 @@
 #pragma once
 // Modelo de regra (SPEC seção 6.1).
 //
-// Diferença em relação à tabela 6.1: os campos program_kind / program_path / service_name / signer
+// Diferença em relação à tabela 6.1: os campos program_kind / program_path / service_name / sha256
 // ficam em `programs` (tabela rule_programs), porque uma regra pode ter vários programas
 // (ex.: HTTPS para vários navegadores). Uma regra para "qualquer programa" tem um único
 // Program{Any}. Uma regra com `programs` vazio não gera filtros (nunca vira "qualquer programa").
@@ -30,7 +30,7 @@ struct Program {
     ProgramKind kind = ProgramKind::Any;
     std::wstring path;         // Path: caminho completo (pode conter %VARIÁVEIS%)
     std::wstring serviceName;  // Service: nome curto, ex.: Dnscache
-    std::wstring signer;       // opcional (M8)
+    std::wstring sha256;       // Path: hash do executável liberado (M8); vazio = ainda não gravado
 
     static Program AnyProgram() { return {ProgramKind::Any, {}, {}, {}}; }
     static Program FromPath(std::wstring p) { return {ProgramKind::Path, std::move(p), {}, {}}; }

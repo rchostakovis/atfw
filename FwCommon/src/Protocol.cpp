@@ -71,7 +71,7 @@ Json ToJson(const Rule& r) {
         programs.push_back({{"kind", U8(ToText(p.kind))},
                             {"path", U8(p.path)},
                             {"serviceName", U8(p.serviceName)},
-                            {"signer", U8(p.signer)}});
+                            {"sha256", U8(p.sha256)}});
     }
     return {
         {"id", r.id},
@@ -130,7 +130,7 @@ Rule RuleFromJson(const Json& j) {
             p.kind = ParseProgramKind(Str(pj, "kind", true));
             p.path = Str(pj, "path");
             p.serviceName = Str(pj, "serviceName");
-            p.signer = Str(pj, "signer");
+            p.sha256 = Str(pj, "sha256");
             if (p.kind == ProgramKind::Path && p.path.empty()) {
                 throw std::invalid_argument("program of kind path without a path");
             }
