@@ -86,8 +86,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
       `FwService.exe console --no-wfp` num pipe de teste (`ATFW_PIPE`).
 - [ ] **FwUI multilíngue** (pedido em 2026-12-19): tirar os textos do código e do XAML para arquivos de
-      recursos (`.resx`), com pt-BR como padrão e o idioma escolhido pelo do Windows (ou numa opção da
-      interface). Avaliar o mesmo para as mensagens do `fw.exe` e do serviço que chegam à interface.
+      recursos (`.resx`), com **inglês como padrão** (recurso neutro) e pt-BR como tradução; o idioma segue o do
+      Windows (ou uma opção da interface). Avaliar o mesmo para as mensagens do `fw.exe` e do serviço que chegam à interface.
 - [ ] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios.
 - [ ] `fw test-run` depois de um `fw panic` pode avisar ao remover filtros que já não existem (a confirmar
       no teste da M7a).
