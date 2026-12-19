@@ -4,6 +4,9 @@
 
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Text.h"
+#include "fwcommon/WfpCleanup.h"
+#include "fwcommon/WfpEngine.h"
+#include "fwcommon/WfpError.h"
 
 #include <windows.h>
 
@@ -46,13 +49,13 @@ std::optional<std::int64_t> ResolveRule(fw::PipeClient& client, const std::wstri
         }
     }
     if (matches.empty()) {
-        std::fwprintf(stderr, L"fw: nenhuma regra chamada \"%s\" (veja: fw list --all)\n",
+        std::fwprintf(stderr, L"fw: no rule named \"%s\" (see: fw list --all)\n",
                       arg.c_str());
         g_lastExitCode = 1;
         return std::nullopt;
     }
     if (matches.size() > 1) {
-        std::fwprintf(stderr, L"fw: mais de uma regra chamada \"%s\"; use o id:\n", arg.c_str());
+        std::fwprintf(stderr, L"fw: more than one rule named \"%s\"; use the id:\n", arg.c_str());
         for (const auto& r : matches) {
             std::fwprintf(stderr, L"  %lld\n", static_cast<long long>(r.id));
         }
@@ -64,10 +67,10 @@ std::optional<std::int64_t> ResolveRule(fw::PipeClient& client, const std::wstri
 
 void PrintRuleLine(const wchar_t* verb, const fw::Json& result) {
     const fw::Rule r = fw::RuleFromJson(result.at("rule"));
-    std::wprintf(L"Regra %lld \"%s\" %s.\n", static_cast<long long>(r.id), r.name.c_str(), verb);
+    std::wprintf(L"Rule %lld \"%s\" %s.\n", static_cast<long long>(r.id), r.name.c_str(), verb);
     for (const auto& p : result.value("undenied", fw::Json::array())) {
         if (p.is_string()) {
-            std::wprintf(L"Retirado da lista de negados: %s\n",
+            std::wprintf(L"Removed from the denied list: %s\n",
                          fw::FromUtf8(p.get<std::string>()).c_str());
         }
     }
@@ -85,19 +88,19 @@ std::optional<fw::Json> CallService(fw::PipeClient& client, const std::string& c
         std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
         if (e.Code() == "forbidden") {
             std::fwprintf(stderr,
-                          L"fw: abra o prompt com \"Executar como administrador\" e repita.\n");
+                          L"fw: open the prompt with \"Run as administrator\" and try again.\n");
             g_lastExitCode = 2;
         } else if (e.Code() == "unavailable") {
             std::fwprintf(stderr,
-                          L"fw: para instalar e iniciar: FwService.exe install (como "
-                          L"administrador).\n");
+                          L"fw: to install and start it: FwService.exe install (as "
+                          L"administrator).\n");
             g_lastExitCode = 3;
         } else {
             g_lastExitCode = 1;
         }
         return std::nullopt;
     } catch (const std::invalid_argument& e) {
-        std::fwprintf(stderr, L"fw: resposta inválida do serviço: %s\n",
+        std::fwprintf(stderr, L"fw: invalid response from the service: %s\n",
                       fw::FromUtf8(e.what()).c_str());
         g_lastExitCode = 1;
         return std::nullopt;
@@ -113,10 +116,41 @@ void PrintWarnings(const fw::Json& result) {
     }
     for (const auto& w : *it) {
         if (w.is_string()) {
-            std::wprintf(L"aviso: %s\n", fw::FromUtf8(w.get<std::string>()).c_str());
+            std::wprintf(L"warning: %s\n", fw::FromUtf8(w.get<std::string>()).c_str());
         }
     }
 }
+
+namespace {
+
+// Serviço fora do ar: os filtros persistentes (M7b) continuam valendo? Lê direto da WFP.
+void PrintFiltersWithoutService() {
+    try {
+        fw::WfpEngine engine;
+        fw::CheckWfp(L"FwpmEngineOpen0", engine.Open(fw::WfpEngine::Session::Dynamic, L"atfw status"));
+        const fw::ProviderObjects found = fw::FindProviderObjects(engine.Get());
+        size_t persistent = 0;
+        size_t boot = 0;
+        for (const fw::ProviderFilter& f : found.filters) {
+            persistent += f.persistent;
+            boot += f.bootTime;
+        }
+        if (persistent > 0) {
+            std::wprintf(L"Firewall filters in WFP: %zu persistent, %zu boot-time: STILL in "
+                         L"effect.\nWithout the service there are no notifications and no block log. "
+                         L"To turn the firewall off: fw panic\n",
+                         persistent, boot);
+        } else {
+            std::wprintf(L"No persistent firewall filters: the network is NOT protected.\n");
+        }
+    } catch (const fw::WfpError& e) {
+        std::wprintf(L"Could not read the WFP filters (%s); use an administrator "
+                     L"prompt.\n",
+                     e.Describe().c_str());
+    }
+}
+
+}  // namespace
 
 int Status(int, wchar_t*[]) {
     fw::PipeClient client;
@@ -134,16 +168,16 @@ int Status(int, wchar_t*[]) {
         SC_HANDLE svc = scm ? OpenServiceW(scm, L"FwService", SERVICE_QUERY_STATUS) : nullptr;
         SERVICE_STATUS st{};
         if (svc == nullptr) {
-            std::wprintf(L"Serviço: não instalado (FwService.exe install, como administrador)\n");
+            std::wprintf(L"Service: not installed (FwService.exe install, as administrator)\n");
         } else if (QueryServiceStatus(svc, &st)) {
-            const wchar_t* state = st.dwCurrentState == SERVICE_STOPPED         ? L"parado"
-                                   : st.dwCurrentState == SERVICE_START_PENDING ? L"iniciando"
-                                   : st.dwCurrentState == SERVICE_STOP_PENDING  ? L"parando"
+            const wchar_t* state = st.dwCurrentState == SERVICE_STOPPED         ? L"stopped"
+                                   : st.dwCurrentState == SERVICE_START_PENDING ? L"starting"
+                                   : st.dwCurrentState == SERVICE_STOP_PENDING  ? L"stopping"
                                    : st.dwCurrentState == SERVICE_RUNNING
-                                       ? L"rodando, mas o pipe não responde"
-                                       : L"estado desconhecido";
-            std::wprintf(L"Serviço: instalado, %s\n", state);
-            std::wprintf(L"A rede NÃO está protegida pelo firewall.\n");
+                                       ? L"running, but the pipe does not respond"
+                                       : L"unknown state";
+            std::wprintf(L"Service: installed, %s\n", state);
+            PrintFiltersWithoutService();
         }
         if (svc) CloseServiceHandle(svc);
         if (scm) CloseServiceHandle(scm);
@@ -153,26 +187,27 @@ int Status(int, wchar_t*[]) {
         return LastServiceExitCode();
     }
     const auto u = [&](const char* k) { return fw::FromUtf8(s->value(k, std::string())); };
-    std::wprintf(L"Serviço: rodando (versão %s, desde %s)\n", u("version").c_str(),
+    std::wprintf(L"Service: running (version %s, since %s)\n", u("version").c_str(),
                  fw::LocalTimeText(u("startedAt")).c_str());
-    std::wprintf(L"Regras: %lld ativas de %lld\n",
+    std::wprintf(L"Rules: %lld enabled of %lld\n",
                  static_cast<long long>(s->value("rulesEnabled", 0)),
                  static_cast<long long>(s->value("rulesTotal", 0)));
     if (s->value("wfp", false)) {
-        std::wprintf(L"Filtros WFP: %lld de bloqueio + %lld de permissão (sessão %s)\n",
-                     static_cast<long long>(s->value("blockFilters", 0)),
-                     static_cast<long long>(s->value("permitFilters", 0)), u("session").c_str());
+        std::wprintf(L"WFP filters (%s): %lld block + %lld permit; %lld boot-time\n",
+                     u("session").c_str(), static_cast<long long>(s->value("blockFilters", 0)),
+                     static_cast<long long>(s->value("permitFilters", 0)),
+                     static_cast<long long>(s->value("bootFilters", 0)));
     } else {
-        std::wprintf(L"Filtros WFP: nenhum (serviço em modo de teste sem WFP)\n");
+        std::wprintf(L"WFP filters: none (service in test mode without WFP)\n");
     }
-    std::wprintf(L"Bloqueios registrados: %lld\n", static_cast<long long>(s->value("events", 0)));
+    std::wprintf(L"Blocks logged: %lld\n", static_cast<long long>(s->value("events", 0)));
     PrintWarnings(*s);
     return 0;
 }
 
 int Enable(int argc, wchar_t* argv[], bool enabled) {
     if (argc != 3) {
-        std::fwprintf(stderr, L"Uso: fw %s <id|nome>\n", enabled ? L"enable" : L"disable");
+        std::fwprintf(stderr, L"Usage: fw %s <id|name>\n", enabled ? L"enable" : L"disable");
         return 1;
     }
     fw::PipeClient client;
@@ -186,16 +221,16 @@ int Enable(int argc, wchar_t* argv[], bool enabled) {
     }
     const fw::Rule r = fw::RuleFromJson(result->at("rule"));
     if (!enabled && r.category == fw::Category::System) {
-        std::wprintf(L"ATENÇÃO: \"%s\" é uma regra de sistema; desativá-la pode cortar a rede.\n",
+        std::wprintf(L"WARNING: \"%s\" is a system rule; disabling it may cut off the network.\n",
                      r.name.c_str());
     }
-    PrintRuleLine(enabled ? L"ativada" : L"desativada", *result);
+    PrintRuleLine(enabled ? L"enabled" : L"disabled", *result);
     return 0;
 }
 
 int Delete(int argc, wchar_t* argv[]) {
     if (argc != 3) {
-        std::fwprintf(stderr, L"Uso: fw delete <id|nome>\n");
+        std::fwprintf(stderr, L"Usage: fw delete <id|name>\n");
         return 1;
     }
     fw::PipeClient client;
@@ -206,7 +241,7 @@ int Delete(int argc, wchar_t* argv[]) {
     if (!CallService(client, "deleteRule", {{"id", *id}})) {
         return LastServiceExitCode();
     }
-    std::wprintf(L"Regra %lld excluída.\n", static_cast<long long>(*id));
+    std::wprintf(L"Rule %lld deleted.\n", static_cast<long long>(*id));
     return 0;
 }
 
@@ -214,13 +249,13 @@ int Delete(int argc, wchar_t* argv[]) {
 int Allow(int argc, wchar_t* argv[]) {
     const auto usage = [] {
         std::fwprintf(stderr,
-                      L"Uso: fw allow <programa> <protocolo> <portas> [--in] [--remote <ips>] "
-                      L"[--name <nome>]\n"
-                      L"  programa:  caminho do .exe, svc:<serviço>, system, ou any\n"
-                      L"  protocolo: tcp, udp, tcp_udp, icmp, icmpv6, any\n"
-                      L"  portas:    80 | 80,443 | 1024-65535 | any   (ICMP: tipos)\n"
-                      L"             saída: porta remota; com --in: porta local\n"
-                      L"  --remote:  10.0.0.0/8,192.168.1.10 (padrão: qualquer)\n");
+                      L"Usage: fw allow <program> <protocol> <ports> [--in] [--remote <ips>] "
+                      L"[--name <name>]\n"
+                      L"  program:   path to the .exe, svc:<service>, system, or any\n"
+                      L"  protocol:  tcp, udp, tcp_udp, icmp, icmpv6, any\n"
+                      L"  ports:     80 | 80,443 | 1024-65535 | any   (ICMP: types)\n"
+                      L"             outbound: remote port; with --in: local port\n"
+                      L"  --remote:  10.0.0.0/8,192.168.1.10 (default: any)\n");
         return 1;
     };
     if (argc < 5) {
@@ -253,8 +288,8 @@ int Allow(int argc, wchar_t* argv[]) {
         std::wstring label;
         if (lower == L"any" || lower == L"qualquer") {
             rule.programs = {fw::Program::AnyProgram()};
-            label = L"Qualquer programa";
-            std::wprintf(L"aviso: regra para QUALQUER programa (desencorajado; SPEC 2.2)\n");
+            label = L"Any program";
+            std::wprintf(L"warning: rule for ANY program (discouraged; SPEC 2.2)\n");
         } else if (lower == L"system") {
             rule.programs = {fw::Program::SystemProcess()};
             label = L"System";
@@ -264,12 +299,12 @@ int Allow(int argc, wchar_t* argv[]) {
                 return usage();
             }
             rule.programs = {fw::Program::FromService(svc)};
-            label = L"Serviço " + svc;
+            label = L"Service " + svc;
         } else {
             wchar_t full[MAX_PATH] = {};
             if (GetFullPathNameW(program.c_str(), MAX_PATH, full, nullptr) == 0 ||
                 !fw::FileExists(full)) {
-                std::fwprintf(stderr, L"fw: programa não encontrado: %s\n", program.c_str());
+                std::fwprintf(stderr, L"fw: program not found: %s\n", program.c_str());
                 return 1;
             }
             rule.programs = {fw::Program::FromPath(full)};
@@ -291,7 +326,7 @@ int Allow(int argc, wchar_t* argv[]) {
         rule.name = !name.empty() ? name
                                   : label + L" " + fw::ToText(rule.protocol) + L" " +
                                         (anyPort ? L"any" : fw::FormatPortList(list)) +
-                                        (rule.direction == fw::Direction::In ? L" (entrada)"
+                                        (rule.direction == fw::Direction::In ? L" (in)"
                                                                              : L"");
     } catch (const std::invalid_argument& e) {
         std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
@@ -303,7 +338,7 @@ int Allow(int argc, wchar_t* argv[]) {
     if (!result) {
         return LastServiceExitCode();
     }
-    PrintRuleLine(L"criada e ativada", *result);
+    PrintRuleLine(L"created and enabled", *result);
     return 0;
 }
 

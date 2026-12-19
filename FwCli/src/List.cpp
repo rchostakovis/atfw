@@ -15,13 +15,13 @@ namespace {
 const wchar_t* CategoryTitle(fw::Category c) {
     switch (c) {
         case fw::Category::System:
-            return L"Sistema";
+            return L"System";
         case fw::Category::Default:
-            return L"Padrão";
+            return L"Default";
         case fw::Category::Catalog:
-            return L"Catálogo";
+            return L"Catalog";
         case fw::Category::User:
-            return L"Usuário";
+            return L"User";
     }
     return L"?";
 }
@@ -29,11 +29,11 @@ const wchar_t* CategoryTitle(fw::Category c) {
 const wchar_t* DirectionText(fw::Direction d) {
     switch (d) {
         case fw::Direction::Out:
-            return L"saída";
+            return L"out";
         case fw::Direction::In:
-            return L"entrada";
+            return L"in";
         case fw::Direction::Both:
-            return L"ambas";
+            return L"both";
     }
     return L"?";
 }
@@ -45,13 +45,13 @@ std::optional<fw::Database> OpenDatabase(const std::wstring& path) {
     try {
         fw::Database db = fw::Database::Open(file);
         if (db.WasCreated()) {
-            std::wprintf(L"Banco criado com as regras padrão: %s\n\n", file.c_str());
+            std::wprintf(L"Database created with the default rules: %s\n\n", file.c_str());
         }
         return db;
     } catch (const fw::DatabaseError& e) {
-        std::fwprintf(stderr, L"fw: banco %s: %s\n", file.c_str(), fw::FromUtf8(e.what()).c_str());
+        std::fwprintf(stderr, L"fw: database %s: %s\n", file.c_str(), fw::FromUtf8(e.what()).c_str());
         if (path.empty()) {
-            std::fwprintf(stderr, L"fw: o banco padrão exige um prompt de administrador.\n");
+            std::fwprintf(stderr, L"fw: the default database requires an administrator prompt.\n");
         }
         return std::nullopt;
     }
@@ -68,16 +68,16 @@ void PrintRules(const std::vector<fw::Rule>& rules, bool all) {
         }
         std::wstring ports;
         if (!r.remotePorts.empty()) {
-            ports += L" remota " + fw::FormatPortList(r.remotePorts);
+            ports += L" remote " + fw::FormatPortList(r.remotePorts);
         }
         if (!r.localPorts.empty()) {
             ports += L" local " + fw::FormatPortList(r.localPorts);
         }
         if (!r.icmpTypes.empty()) {
-            ports += L" tipos " + fw::FormatPortList(r.icmpTypes);
+            ports += L" types " + fw::FormatPortList(r.icmpTypes);
         }
         if (!r.remoteAddresses.empty()) {
-            ports += L" para " + fw::FormatAddressList(r.remoteAddresses);
+            ports += L" to " + fw::FormatAddressList(r.remoteAddresses);
         }
         if (r.loopbackOnly) {
             ports += L" (loopback)";
@@ -86,16 +86,16 @@ void PrintRules(const std::vector<fw::Rule>& rules, bool all) {
                      r.enabled ? L"[x]" : L"[ ]", r.name.c_str(), DirectionText(r.direction),
                      fw::ToText(r.protocol), ports.c_str());
         if (r.programs.empty()) {
-            std::wprintf(L"        programas: (nenhum; regra sem efeito)\n");
+            std::wprintf(L"        programs: (none; rule has no effect)\n");
         }
         for (const fw::Program& p : r.programs) {
             if (p.kind != fw::ProgramKind::Any) {
-                std::wprintf(L"        programa: %s\n", fw::Describe(p).c_str());
+                std::wprintf(L"        program: %s\n", fw::Describe(p).c_str());
             }
         }
     }
     if (rules.empty()) {
-        std::wprintf(all ? L"Nenhuma regra.\n" : L"Nenhuma regra ativa (use --all).\n");
+        std::wprintf(all ? L"No rules.\n" : L"No enabled rules (use --all).\n");
     }
 }
 
@@ -109,7 +109,7 @@ int List(int argc, wchar_t* argv[]) {
         } else if (arg == L"--db" && i + 1 < argc) {
             dbPath = argv[++i];
         } else {
-            std::fwprintf(stderr, L"fw: opção desconhecida para list: %s\n", argv[i]);
+            std::fwprintf(stderr, L"fw: unknown option for list: %s\n", argv[i]);
             return 1;
         }
     }
@@ -137,7 +137,7 @@ int List(int argc, wchar_t* argv[]) {
                 rules.push_back(fw::RuleFromJson(j));
             }
         } catch (const std::invalid_argument& e) {
-            std::fwprintf(stderr, L"fw: resposta inválida do serviço: %s\n",
+            std::fwprintf(stderr, L"fw: invalid response from the service: %s\n",
                           fw::FromUtf8(e.what()).c_str());
             return 1;
         }

@@ -88,7 +88,7 @@ CREATE INDEX events_app ON events(app_path COLLATE NOCASE);
 std::string Utf8(const std::wstring& s) { return ToUtf8(s); }
 
 [[noreturn]] void Fail(sqlite3* db, const char* what) {
-    throw DatabaseError(std::format("{}: {}", what, db ? sqlite3_errmsg(db) : "sem conexão"));
+    throw DatabaseError(std::format("{}: {}", what, db ? sqlite3_errmsg(db) : "no connection"));
 }
 
 class Statement {
@@ -159,7 +159,7 @@ void CreateProtectedDirectory(const std::wstring& dir) {
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
             L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)", SDDL_REVISION_1, &sd, nullptr)) {
-        throw DatabaseError(ToUtf8(std::format(L"descritor de segurança inválido ({})",
+        throw DatabaseError(ToUtf8(std::format(L"invalid security descriptor ({})",
                                                GetLastError())));
     }
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
@@ -168,8 +168,8 @@ void CreateProtectedDirectory(const std::wstring& dir) {
     LocalFree(sd);
     if (!ok && err != ERROR_ALREADY_EXISTS) {
         throw DatabaseError(ToUtf8(std::format(
-            L"não foi possível criar {} (erro {}{})", dir, err,
-            err == ERROR_ACCESS_DENIED ? L": exige administrador" : L"")));
+            L"could not create {} (error {}{})", dir, err,
+            err == ERROR_ACCESS_DENIED ? L": requires administrator" : L"")));
     }
 }
 
@@ -206,8 +206,8 @@ Database Database::Open(const std::wstring& path) {
                                    nullptr);
     Database db(raw);  // fecha mesmo em erro
     if (rc != SQLITE_OK) {
-        throw DatabaseError(std::format("não foi possível abrir o banco {}: {}", Utf8(path),
-                                        raw ? sqlite3_errmsg(raw) : "sem memória"));
+        throw DatabaseError(std::format("could not open the database {}: {}", Utf8(path),
+                                        raw ? sqlite3_errmsg(raw) : "out of memory"));
     }
     sqlite3_busy_timeout(raw, 5000);
     db.Exec("PRAGMA foreign_keys = ON;");
@@ -247,7 +247,7 @@ Database& Database::operator=(Database&& other) noexcept {
 void Database::Exec(const char* sql) const {
     char* error = nullptr;
     if (sqlite3_exec(db_, sql, nullptr, nullptr, &error) != SQLITE_OK) {
-        std::string message = error ? error : "erro desconhecido";
+        std::string message = error ? error : "unknown error";
         sqlite3_free(error);
         throw DatabaseError("sqlite3_exec: " + message);
     }
@@ -268,7 +268,7 @@ void Database::Migrate() {
     const int version = SchemaVersion();
     if (version > kSchemaVersion) {
         throw DatabaseError(std::format(
-            "banco com schema {} é mais novo que esta versão do programa (schema {})", version,
+            "database schema {} is newer than this program version supports (schema {})", version,
             kSchemaVersion));
     }
     if (version == kSchemaVersion) {
@@ -449,7 +449,7 @@ std::vector<Rule> Database::QueryRules(const char* where, std::int64_t arg) cons
                 r.remoteAddresses = ParseAddressList(s.Text(9));
                 r.icmpTypes = ParsePortList(s.Text(10));
             } catch (const std::invalid_argument& e) {
-                throw DatabaseError(std::format("regra {} inválida no banco: {}", r.id, e.what()));
+                throw DatabaseError(std::format("invalid rule {} in the database: {}", r.id, e.what()));
             }
             r.loopbackOnly = s.Int(11) != 0;
             r.enabled = s.Int(12) != 0;
@@ -471,7 +471,7 @@ std::vector<Rule> Database::QueryRules(const char* where, std::int64_t arg) cons
             try {
                 p.kind = ParseProgramKind(ps.Text(0));
             } catch (const std::invalid_argument& e) {
-                throw DatabaseError(std::format("programa da regra {} inválido: {}", r.id, e.what()));
+                throw DatabaseError(std::format("invalid program in rule {}: {}", r.id, e.what()));
             }
             p.path = ps.Text(1);
             p.serviceName = ps.Text(2);
@@ -551,7 +551,7 @@ std::vector<BlockEvent> Database::LoadEventsAfter(std::int64_t afterId, int limi
 bool Database::DenyProgram(const std::wstring& path) {
     const std::wstring key = ProgramKey(path);
     if (key.empty()) {
-        throw std::invalid_argument("caminho do programa vazio");
+        throw std::invalid_argument("empty program path");
     }
     Statement s(db_, "INSERT OR IGNORE INTO denied_programs(path) VALUES (?1)");
     s.Bind(1, key).Step();

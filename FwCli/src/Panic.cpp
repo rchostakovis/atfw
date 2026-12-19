@@ -87,8 +87,8 @@ ServiceOutcome StopService(bool dryRun) {
 
 void PrintFilters(const fw::ProviderObjects& objects) {
     for (const auto& f : objects.filters) {
-        std::wprintf(L"  filtro %llu  %-28s %s%s%s\n", static_cast<unsigned long long>(f.id),
-                     f.layer.c_str(), f.name.c_str(), f.persistent ? L"  [persistente]" : L"",
+        std::wprintf(L"  filter %llu  %-24s %s%s%s\n", static_cast<unsigned long long>(f.id),
+                     f.layer.c_str(), f.name.c_str(), f.persistent ? L"  [persistent]" : L"",
                      f.bootTime ? L"  [boot]" : L"");
     }
 }
@@ -101,7 +101,7 @@ int Panic(int argc, wchar_t* argv[]) {
         if (std::wstring_view(argv[i]) == L"--dry-run") {
             dryRun = true;
         } else {
-            std::fwprintf(stderr, L"Uso: fw panic [--dry-run]\n");
+            std::fwprintf(stderr, L"Usage: fw panic [--dry-run]\n");
             return 1;
         }
     }
@@ -109,22 +109,22 @@ int Panic(int argc, wchar_t* argv[]) {
     // 1. Serviço: parar antes de mexer nos filtros (ele é o dono e poderia recriá-los).
     const ServiceOutcome svc = StopService(dryRun);
     if (svc.error == ERROR_ACCESS_DENIED) {
-        std::fwprintf(stderr, L"fw: fw panic exige um prompt de administrador (elevado).\n");
+        std::fwprintf(stderr, L"fw: fw panic requires an administrator (elevated) prompt.\n");
         return 2;
     }
     if (!svc.installed) {
-        std::wprintf(L"Serviço FwService: não instalado.\n");
+        std::wprintf(L"Service FwService: not installed.\n");
     } else if (dryRun) {
-        std::wprintf(L"Serviço FwService: %s%s\n", svc.wasRunning ? L"seria parado" : L"já parado",
-                     svc.madeManual ? L"; inicialização passaria a manual" : L"");
+        std::wprintf(L"Service FwService: %s%s\n", svc.wasRunning ? L"would be stopped" : L"already stopped",
+                     svc.madeManual ? L"; startup would become manual" : L"");
     } else {
-        std::wprintf(L"Serviço FwService: %s%s\n",
-                     !svc.wasRunning ? L"já estava parado"
-                     : svc.stopped   ? L"parado"
-                                     : L"NÃO parou a tempo (seguindo assim mesmo)",
-                     svc.madeManual ? L"; inicialização agora é manual" : L"");
+        std::wprintf(L"Service FwService: %s%s\n",
+                     !svc.wasRunning ? L"was already stopped"
+                     : svc.stopped   ? L"stopped"
+                                     : L"did NOT stop in time (continuing anyway)",
+                     svc.madeManual ? L"; startup is now manual" : L"");
         if (svc.error != ERROR_SUCCESS) {
-            std::fwprintf(stderr, L"aviso: serviço: %s\n", fw::ErrorMessage(svc.error).c_str());
+            std::fwprintf(stderr, L"warning: service: %s\n", fw::ErrorMessage(svc.error).c_str());
         }
     }
 
@@ -132,10 +132,10 @@ int Panic(int argc, wchar_t* argv[]) {
     fw::WfpEngine engine;
     const DWORD rc = engine.Open(fw::WfpEngine::Session::Static, L"atfw fw panic");
     if (rc != ERROR_SUCCESS) {
-        std::fwprintf(stderr, L"fw: não foi possível abrir a WFP: %s\n",
+        std::fwprintf(stderr, L"fw: could not open WFP: %s\n",
                       fw::ErrorMessage(rc).c_str());
         if (rc == ERROR_ACCESS_DENIED) {
-            std::fwprintf(stderr, L"fw: fw panic exige um prompt de administrador (elevado).\n");
+            std::fwprintf(stderr, L"fw: fw panic requires an administrator (elevated) prompt.\n");
             return 2;
         }
         return 1;
@@ -144,28 +144,28 @@ int Panic(int argc, wchar_t* argv[]) {
         const fw::ProviderObjects objects =
             dryRun ? fw::FindProviderObjects(engine.Get()) : fw::RemoveProviderObjects(engine.Get());
         if (objects.Empty()) {
-            std::wprintf(L"WFP: nenhum objeto do firewall encontrado. A rede não está sendo "
-                         L"filtrada por ele.\n");
+            std::wprintf(L"WFP: no firewall objects found. The network is not being "
+                         L"filtered by it.\n");
         } else {
-            std::wprintf(L"WFP: %zu filtro(s)%s%s %s\n", objects.filters.size(),
-                         objects.sublayer ? L", a sublayer" : L"",
-                         objects.provider ? L" e o provider" : L"",
-                         dryRun ? L"seriam removidos:" : L"removidos:");
+            std::wprintf(L"WFP: %zu filter(s)%s%s %s\n", objects.filters.size(),
+                         objects.sublayer ? L", the sublayer" : L"",
+                         objects.provider ? L" and the provider" : L"",
+                         dryRun ? L"would be removed:" : L"removed:");
             PrintFilters(objects);
         }
     } catch (const fw::WfpError& e) {
-        std::fwprintf(stderr, L"fw: %s\nfw: nada foi removido da WFP.\n", e.Describe().c_str());
+        std::fwprintf(stderr, L"fw: %s\nfw: nothing was removed from WFP.\n", e.Describe().c_str());
         if (e.Code() == ERROR_ACCESS_DENIED) {
-            std::fwprintf(stderr, L"fw: fw panic exige um prompt de administrador (elevado).\n");
+            std::fwprintf(stderr, L"fw: fw panic requires an administrator (elevated) prompt.\n");
             return 2;
         }
         return 1;
     }
 
     if (!dryRun) {
-        std::wprintf(L"\nA rede está liberada: o firewall não filtra mais nada.\n");
+        std::wprintf(L"\nThe network is open: the firewall no longer filters anything.\n");
         if (svc.installed) {
-            std::wprintf(L"Para voltar a proteger (num prompt de administrador):\n"
+            std::wprintf(L"To protect it again (in an administrator prompt):\n"
                          L"  sc config FwService start= auto\n"
                          L"  sc start FwService\n");
         }

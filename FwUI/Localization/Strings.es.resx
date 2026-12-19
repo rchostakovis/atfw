@@ -46,10 +46,10 @@
   <data name="Status_Rules" xml:space="preserve"><value>Reglas:</value></data>
   <data name="Status_Filters" xml:space="preserve"><value>Filtros WFP:</value></data>
   <data name="Status_Blocks" xml:space="preserve"><value>Bloqueos:</value></data>
-  <data name="Status_ServiceNotRunning" xml:space="preserve"><value>no está en ejecución. La red NO está protegida por el firewall.</value></data>
+  <data name="Status_ServiceNotRunning" xml:space="preserve"><value>no está en ejecución: sin avisos ni registro de bloqueos. Los filtros del firewall ya instalados siguen vigentes hasta un fw panic.</value></data>
   <data name="Status_ServiceRunning" xml:space="preserve"><value>en ejecución (versión {0}, desde {1})</value></data>
   <data name="Status_RulesValue" xml:space="preserve"><value>{0} activas de {1}</value></data>
-  <data name="Status_FiltersValue" xml:space="preserve"><value>{0} de bloqueo + {1} de permiso</value></data>
+  <data name="Status_FiltersValue" xml:space="preserve"><value>{0} de bloqueo + {1} de permiso; {2} de arranque</value></data>
   <data name="Status_FiltersNone" xml:space="preserve"><value>ninguno (servicio en modo de prueba sin WFP)</value></data>
   <data name="Status_BlocksValue" xml:space="preserve"><value>{0} registrados</value></data>
   <data name="Status_Receiving" xml:space="preserve"><value>Avisos de bloqueo: recibiendo del servicio.</value></data>

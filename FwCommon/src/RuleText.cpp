@@ -34,7 +34,7 @@ std::vector<std::wstring_view> SplitList(std::wstring_view text) {
         if (!item.empty()) {
             items.push_back(item);
         } else if (comma != std::wstring_view::npos || !Trim(text).empty()) {
-            throw std::invalid_argument("item vazio na lista");
+            throw std::invalid_argument("empty item in list");
         }
         if (comma == std::wstring_view::npos) {
             break;
@@ -45,7 +45,7 @@ std::vector<std::wstring_view> SplitList(std::wstring_view text) {
 }
 
 [[noreturn]] void Invalid(std::wstring_view what, std::wstring_view value) {
-    throw std::invalid_argument(ToUtf8(std::format(L"{} inválido: \"{}\"", what, value)));
+    throw std::invalid_argument(ToUtf8(std::format(L"invalid {}: \"{}\"", what, value)));
 }
 
 unsigned ParseUnsigned(std::wstring_view s, unsigned max, std::wstring_view what) {
@@ -115,11 +115,11 @@ const wchar_t* ToText(Direction v) { return EnumText(v, kDirections); }
 const wchar_t* ToText(Protocol v) { return EnumText(v, kProtocols); }
 const wchar_t* ToText(ProgramKind v) { return EnumText(v, kProgramKinds); }
 
-Category ParseCategory(std::wstring_view t) { return ParseEnum(t, kCategories, L"categoria"); }
-Direction ParseDirection(std::wstring_view t) { return ParseEnum(t, kDirections, L"direção"); }
-Protocol ParseProtocol(std::wstring_view t) { return ParseEnum(t, kProtocols, L"protocolo"); }
+Category ParseCategory(std::wstring_view t) { return ParseEnum(t, kCategories, L"category"); }
+Direction ParseDirection(std::wstring_view t) { return ParseEnum(t, kDirections, L"direction"); }
+Protocol ParseProtocol(std::wstring_view t) { return ParseEnum(t, kProtocols, L"protocol"); }
 ProgramKind ParseProgramKind(std::wstring_view t) {
-    return ParseEnum(t, kProgramKinds, L"tipo de programa");
+    return ParseEnum(t, kProgramKinds, L"program kind");
 }
 
 std::vector<PortRange> ParsePortList(std::wstring_view text) {
@@ -128,12 +128,12 @@ std::vector<PortRange> ParsePortList(std::wstring_view text) {
         const size_t dash = item.find(L'-');
         if (dash == std::wstring_view::npos) {
             ports.push_back(PortRange::Single(
-                static_cast<std::uint16_t>(ParseUnsigned(item, 65535, L"porta"))));
+                static_cast<std::uint16_t>(ParseUnsigned(item, 65535, L"port"))));
         } else {
-            const unsigned a = ParseUnsigned(Trim(item.substr(0, dash)), 65535, L"porta");
-            const unsigned b = ParseUnsigned(Trim(item.substr(dash + 1)), 65535, L"porta");
+            const unsigned a = ParseUnsigned(Trim(item.substr(0, dash)), 65535, L"port");
+            const unsigned b = ParseUnsigned(Trim(item.substr(dash + 1)), 65535, L"port");
             if (a > b) {
-                Invalid(L"faixa de portas", item);
+                Invalid(L"port range", item);
             }
             ports.push_back(PortRange::Range(static_cast<std::uint16_t>(a),
                                              static_cast<std::uint16_t>(b)));
@@ -171,12 +171,12 @@ IpNetwork ParseIpNetwork(std::wstring_view text) {
         std::memcpy(net.bytes.data(), &a6, 16);
         net.prefix = 128;
     } else {
-        Invalid(L"endereço IP", text);
+        Invalid(L"IP address", text);
     }
 
     if (slash != std::wstring_view::npos) {
         net.prefix = static_cast<std::uint8_t>(
-            ParseUnsigned(Trim(text.substr(slash + 1)), net.v6 ? 128u : 32u, L"prefixo"));
+            ParseUnsigned(Trim(text.substr(slash + 1)), net.v6 ? 128u : 32u, L"prefix"));
     }
     return net;
 }
@@ -218,11 +218,11 @@ std::wstring FormatAddressList(const std::vector<IpNetwork>& nets) {
 std::wstring Describe(const Program& program) {
     switch (program.kind) {
         case ProgramKind::Any:
-            return L"qualquer";
+            return L"any";
         case ProgramKind::Path:
             return program.path;
         case ProgramKind::Service:
-            return L"serviço " + program.serviceName;
+            return L"service " + program.serviceName;
         case ProgramKind::System:
             return L"System";
     }

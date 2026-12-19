@@ -331,7 +331,8 @@ public partial class MainWindow : Window
                                          Fmt.LocalTime(Json.Str(s, "startedAt")))),
             Line("Status_Rules", Loc.T("Status_RulesValue", Json.Int(s, "rulesEnabled"), Json.Int(s, "rulesTotal"))),
             Line("Status_Filters", Json.Bool(s, "wfp")
-                ? Loc.T("Status_FiltersValue", Json.Int(s, "blockFilters"), Json.Int(s, "permitFilters"))
+                ? Loc.T("Status_FiltersValue", Json.Int(s, "blockFilters"), Json.Int(s, "permitFilters"),
+                        Json.Int(s, "bootFilters"))
                 : Loc.T("Status_FiltersNone")),
             Line("Status_Blocks", Loc.T("Status_BlocksValue", Json.Int(s, "events"))),
             connection,

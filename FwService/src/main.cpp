@@ -1,7 +1,7 @@
 // FwService — serviço Windows dono dos filtros WFP (SPEC seção 4).
 //
 //   FwService.exe install     instala o serviço (início automático, depende do BFE) e o inicia
-//   FwService.exe uninstall   para e remove o serviço
+//   FwService.exe uninstall   para e remove o serviço e os filtros do firewall (persistentes e de boot)
 //   FwService.exe console [--no-wfp] [--db <arquivo>]
 //                             roda em primeiro plano (depuração), até Ctrl+C
 //   (sem argumentos)          chamado pelo Gerenciador de Serviços
@@ -16,6 +16,8 @@
 #include "fwcommon/Security.h"
 #include "fwcommon/Text.h"
 #include "fwcommon/Version.h"
+#include "fwcommon/WfpCleanup.h"
+#include "fwcommon/WfpEngine.h"
 #include "fwcommon/WfpError.h"
 
 #include <windows.h>
@@ -29,8 +31,8 @@ namespace {
 constexpr wchar_t kServiceName[] = L"FwService";
 constexpr wchar_t kDisplayName[] = L"Another Tiny Firewall";
 constexpr wchar_t kDescription[] =
-    L"Firewall baseado na Windows Filtering Platform: bloqueia tudo por padrão e permite apenas "
-    L"o que as regras liberam.";
+    L"Windows Filtering Platform firewall: blocks everything by default and allows only "
+    L"what the rules permit.";
 
 SERVICE_STATUS_HANDLE g_statusHandle = nullptr;
 SERVICE_STATUS g_status{};
@@ -48,7 +50,7 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
                            reinterpret_cast<LPCWSTR>(address), &module)) {
         GetModuleFileNameW(module, name, MAX_PATH);
     }
-    fwsvc::Log(L"FALHA INTERNA 0x{:08X} em {}+0x{:X}", record->ExceptionCode, name,
+    fwsvc::Log(L"INTERNAL FAILURE 0x{:08X} at {}+0x{:X}", record->ExceptionCode, name,
                address - reinterpret_cast<ULONG_PTR>(module));
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -93,21 +95,21 @@ DWORD Run(const fwsvc::FirewallCore::Options& options, const std::function<void(
         core.Start();
         server.Start();
     } catch (const fw::WfpError& e) {
-        fwsvc::Log(L"falha ao iniciar: {}", e.Describe());
+        fwsvc::Log(L"failed to start: {}", e.Describe());
         return e.Code();
     } catch (const std::exception& e) {
-        fwsvc::Log(L"falha ao iniciar: {}", fw::FromUtf8(e.what()));
+        fwsvc::Log(L"failed to start: {}", fw::FromUtf8(e.what()));
         return ERROR_SERVICE_SPECIFIC_ERROR;
     }
-    fwsvc::Log(L"{} {} em execução", fw::kProductName, fw::kProductVersion);
+    fwsvc::Log(L"{} {} running", fw::kProductName, fw::kProductVersion);
     onRunning();
 
     WaitForSingleObject(g_stopEvent, INFINITE);
 
-    fwsvc::Log(L"parando");
+    fwsvc::Log(L"stopping");
     server.Stop();
     core.Stop();
-    fwsvc::Log(L"parado");
+    fwsvc::Log(L"stopped");
     return NO_ERROR;
 }
 
@@ -143,12 +145,12 @@ int RunConsole(int argc, wchar_t* argv[]) {
         } else if (arg == L"--db" && i + 1 < argc) {
             options.dbPath = argv[++i];
         } else {
-            std::fwprintf(stderr, L"FwService: opção desconhecida: %s\n", argv[i]);
+            std::fwprintf(stderr, L"FwService: unknown option: %s\n", argv[i]);
             return 1;
         }
     }
     if (options.useWfp && !fw::IsProcessElevated()) {
-        std::fwprintf(stderr, L"FwService: o modo console exige administrador (ou use --no-wfp).\n");
+        std::fwprintf(stderr, L"FwService: console mode requires an administrator (or use --no-wfp).\n");
         return 2;
     }
     // Log em arquivo só no uso real (banco padrão com WFP); nos testes, só no console.
@@ -159,7 +161,7 @@ int RunConsole(int argc, wchar_t* argv[]) {
     }
     SetConsoleCtrlHandler(OnConsoleCtrl, TRUE);
     const DWORD code = Run(options, [] {
-        std::wprintf(L"Pronto. Ctrl+C para parar.\n");
+        std::wprintf(L"Ready. Press Ctrl+C to stop.\n");
         std::fflush(stdout);
     });
     return code == NO_ERROR ? 0 : 1;
@@ -201,7 +203,7 @@ int Install() {
 
     ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE)};
     if (scm.h == nullptr) {
-        return Fail(L"OpenSCManager (execute como administrador)");
+        return Fail(L"OpenSCManager (run as administrator)");
     }
     ScHandle service{CreateServiceW(scm.h, kServiceName, kDisplayName, SERVICE_ALL_ACCESS,
                                     SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START,
@@ -214,7 +216,7 @@ int Install() {
     SERVICE_DESCRIPTIONW description{const_cast<wchar_t*>(kDescription)};
     ChangeServiceConfig2W(service.h, SERVICE_CONFIG_DESCRIPTION, &description);
 
-    // Reinicia sozinho se cair (com sessão dinâmica, cair = ficar sem proteção).
+    // Reinicia sozinho se cair (os filtros persistentes seguem valendo; voltam os avisos e o registro).
     SC_ACTION actions[3] = {{SC_ACTION_RESTART, 5000}, {SC_ACTION_RESTART, 5000},
                             {SC_ACTION_RESTART, 30000}};
     SERVICE_FAILURE_ACTIONSW failure{};
@@ -223,23 +225,23 @@ int Install() {
     failure.lpsaActions = actions;
     ChangeServiceConfig2W(service.h, SERVICE_CONFIG_FAILURE_ACTIONS, &failure);
 
-    std::wprintf(L"Serviço %s instalado: %s\n", kServiceName, command.c_str());
+    std::wprintf(L"Service %s installed: %s\n", kServiceName, command.c_str());
     if (!StartServiceW(service.h, 0, nullptr)) {
         return Fail(L"StartService");
     }
     if (!WaitForState(service.h, SERVICE_RUNNING, 30000)) {
-        std::fwprintf(stderr, L"FwService: o serviço não chegou a RUNNING; veja %s\n",
+        std::fwprintf(stderr, L"FwService: the service did not reach RUNNING; see %s\n",
                       LogPath().c_str());
         return 1;
     }
-    std::wprintf(L"Serviço iniciado. Log: %s\n", LogPath().c_str());
+    std::wprintf(L"Service started. Log: %s\n", LogPath().c_str());
     return 0;
 }
 
 int Uninstall() {
     ScHandle scm{OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT)};
     if (scm.h == nullptr) {
-        return Fail(L"OpenSCManager (execute como administrador)");
+        return Fail(L"OpenSCManager (run as administrator)");
     }
     ScHandle service{OpenServiceW(scm.h, kServiceName, SERVICE_STOP | SERVICE_QUERY_STATUS | DELETE)};
     if (service.h == nullptr) {
@@ -247,25 +249,40 @@ int Uninstall() {
     }
     SERVICE_STATUS st{};
     if (ControlService(service.h, SERVICE_CONTROL_STOP, &st)) {
-        std::wprintf(L"Parando o serviço...\n");
+        std::wprintf(L"Stopping the service...\n");
         WaitForState(service.h, SERVICE_STOPPED, 30000);
+    }
+    // Os filtros persistentes e de boot ficam depois que o serviço para (SPEC 5.5): desinstalar
+    // remove todos (o mesmo que o `fw panic`). O banco fica.
+    try {
+        fw::WfpEngine engine;
+        fw::CheckWfp(L"FwpmEngineOpen0",
+                     engine.Open(fw::WfpEngine::Session::Dynamic, L"atfw uninstall"));
+        const fw::ProviderObjects removed = fw::RemoveProviderObjects(engine.Get());
+        std::wprintf(L"Firewall filters removed from WFP: %zu.\n", removed.filters.size());
+    } catch (const fw::WfpError& e) {
+        std::fwprintf(stderr,
+                      L"FwService: could not remove the filters (%s).\n"
+                      L"The service was NOT removed. Try again, or use: fw panic\n",
+                      e.Describe().c_str());
+        return 1;
     }
     if (!DeleteService(service.h)) {
         return Fail(L"DeleteService");
     }
-    std::wprintf(L"Serviço %s removido.\n", kServiceName);
+    std::wprintf(L"Service %s removed.\n", kServiceName);
     return 0;
 }
 
 void PrintUsage() {
     std::wprintf(
-        L"Uso: FwService.exe <comando>   (exige administrador)\n"
+        L"Usage: FwService.exe <command>   (requires administrator)\n"
         L"\n"
-        L"  install                  instala o serviço (início automático) e o inicia\n"
-        L"  uninstall                para e remove o serviço\n"
-        L"  console [--no-wfp] [--db <arquivo>]\n"
-        L"                           roda em primeiro plano até Ctrl+C (depuração);\n"
-        L"                           --no-wfp: sem filtros, só banco e pipe\n");
+        L"  install                  installs the service (automatic start) and starts it\n"
+        L"  uninstall                stops and removes the service and the firewall filters\n"
+        L"  console [--no-wfp] [--db <file>]\n"
+        L"                           runs in the foreground until Ctrl+C (debugging);\n"
+        L"                           --no-wfp: no filters, only database and pipe\n");
 }
 
 }  // namespace

@@ -28,8 +28,8 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     }
     const auto moduleBase = reinterpret_cast<ULONG_PTR>(module);
     std::fwprintf(stderr,
-                  L"\nfw: FALHA INTERNA 0x%08lX no endereço %s+0x%llX (fw.exe base %p).\n"
-                  L"fw: o processo vai terminar; os filtros da sessão dinâmica são removidos.\n",
+                  L"\nfw: INTERNAL FAILURE 0x%08lX at address %s+0x%llX (fw.exe base %p).\n"
+                  L"fw: the process will terminate; the dynamic session filters are removed.\n",
                   record->ExceptionCode, name,
                   static_cast<unsigned long long>(address - (moduleBase ? moduleBase : base)),
                   reinterpret_cast<void*>(base));
@@ -39,38 +39,38 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
 
 void PrintUsage() {
     std::wprintf(
-        L"Uso: fw <comando>\n"
+        L"Usage: fw <command>\n"
         L"\n"
-        L"Comandos (falam com o serviço FwService):\n"
-        L"  status                    estado do serviço, regras ativas e filtros\n"
-        L"  list [--all]              lista as regras ativas (ou todas)\n"
-        L"  enable <id|nome>          ativa uma regra            (*)\n"
-        L"  disable <id|nome>         desativa uma regra         (*)\n"
-        L"  allow <programa> <protocolo> <portas> [--in] [--remote <ips>] [--name <nome>]\n"
-        L"                            cria e ativa uma regra     (*)\n"
-        L"                            programa: caminho do .exe, svc:<serviço>, system ou any\n"
-        L"  delete <id|nome>          exclui uma regra criada pelo usuário (*)\n"
+        L"Commands (talk to the FwService service):\n"
+        L"  status                    service state, enabled rules and filters\n"
+        L"  list [--all]              lists the enabled rules (or all of them)\n"
+        L"  enable <id|name>          enables a rule             (*)\n"
+        L"  disable <id|name>         disables a rule            (*)\n"
+        L"  allow <program> <protocol> <ports> [--in] [--remote <ips>] [--name <name>]\n"
+        L"                            creates and enables a rule (*)\n"
+        L"                            program: path to the .exe, svc:<service>, system or any\n"
+        L"  delete <id|name>          deletes a user-created rule (*)\n"
         L"  events [--last N] [--follow]\n"
-        L"                            últimos N bloqueios (padrão 50); --follow acompanha\n"
-        L"  deny <programa>           \"Não liberar\": continua bloqueado e sem aviso\n"
-        L"  undeny <programa>         tira da lista de negados (volta a avisar)\n"
-        L"  denied                    lista os programas negados\n"
+        L"                            last N blocks (default 50); --follow keeps watching\n"
+        L"  deny <program>            \"Don't allow\": stays blocked, with no notification\n"
+        L"  undeny <program>          removes it from the denied list (notifies again)\n"
+        L"  denied                    lists the denied programs\n"
         L"\n"
-        L"  (*) exige um prompt de administrador (elevado).\n"
-        L"  list e events aceitam --db <arquivo> para ler um banco diretamente, sem o serviço.\n"
+        L"  (*) requires an administrator (elevated) prompt.\n"
+        L"  list and events accept --db <file> to read a database directly, without the service.\n"
         L"\n"
-        L"Teste (sem o serviço; exige administrador; use em máquina virtual):\n"
-        L"  test-run [--dry-run] [--timeout <s>] [--yes] [--db <arquivo>]\n"
-        L"                            aplica nega-tudo + regras ativas numa sessão DINÂMICA,\n"
-        L"                            mostra os bloqueios e remove tudo ao sair (Ctrl+C).\n"
+        L"Test (without the service; requires administrator; use in a virtual machine):\n"
+        L"  test-run [--dry-run] [--timeout <s>] [--yes] [--db <file>]\n"
+        L"                            applies block-all + enabled rules in a DYNAMIC session,\n"
+        L"                            shows the blocks and removes everything on exit (Ctrl+C).\n"
         L"\n"
-        L"Emergência (exige administrador; não depende do serviço):\n"
-        L"  panic [--dry-run]         para o serviço (inicialização passa a manual) e remove\n"
-        L"                            TODOS os filtros do firewall da WFP: a rede volta.\n"
-        L"                            --dry-run só mostra o que seria feito.\n"
+        L"Emergency (requires administrator; does not depend on the service):\n"
+        L"  panic [--dry-run]         stops the service (startup becomes manual) and removes\n"
+        L"                            ALL firewall filters from WFP: the network comes back.\n"
+        L"                            --dry-run only shows what would be done.\n"
         L"\n"
-        L"  version                   versão do programa e das bibliotecas\n"
-        L"  help                      esta ajuda\n");
+        L"  version                   program and library versions\n"
+        L"  help                      this help\n");
 }
 
 }  // namespace
@@ -125,7 +125,7 @@ int wmain(int argc, wchar_t* argv[]) {
         return 0;
     }
 
-    std::fwprintf(stderr, L"fw: comando desconhecido: %s\n\n", argv[1]);
+    std::fwprintf(stderr, L"fw: unknown command: %s\n\n", argv[1]);
     PrintUsage();
     return 1;
 }

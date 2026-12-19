@@ -7,6 +7,7 @@
 #include "fwcommon/RuleText.h"
 #include "fwcommon/Security.h"
 #include "fwcommon/Text.h"
+#include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpEngine.h"
 #include "fwcommon/WfpError.h"
 #include "fwcommon/WfpFilters.h"
@@ -63,12 +64,12 @@ bool ParseOptions(int argc, wchar_t* argv[], Options& opt) {
             wchar_t* end = nullptr;
             const unsigned long v = std::wcstoul(argv[++i], &end, 10);
             if (end == argv[i] || *end != L'\0' || v == 0 || v > 86400) {
-                std::fwprintf(stderr, L"fw: --timeout espera segundos entre 1 e 86400\n");
+                std::fwprintf(stderr, L"fw: --timeout expects seconds between 1 and 86400\n");
                 return false;
             }
             opt.timeoutSeconds = static_cast<DWORD>(v);
         } else {
-            std::fwprintf(stderr, L"fw: opção desconhecida para test-run: %s\n", argv[i]);
+            std::fwprintf(stderr, L"fw: unknown option for test-run: %s\n", argv[i]);
             return false;
         }
     }
@@ -87,7 +88,7 @@ public:
             db_.InsertEvent(e);
         } catch (const fw::DatabaseError& err) {
             if (!dbErrorShown_) {
-                std::fwprintf(stderr, L"fw: falha ao gravar bloqueio: %s\n",
+                std::fwprintf(stderr, L"fw: failed to record block: %s\n",
                               fw::FromUtf8(err.what()).c_str());
                 dbErrorShown_ = true;
             }
@@ -104,9 +105,9 @@ public:
             ++seen.omitted;
             return;
         }
-        std::wstring line = L"BLOQUEIO " + FormatEvent(e);
+        std::wstring line = L"BLOCK " + FormatEvent(e);
         if (seen.omitted > 0) {
-            line += L"  (+" + std::to_wstring(seen.omitted) + L" repetidos)";
+            line += L"  (+" + std::to_wstring(seen.omitted) + L" repeated)";
         }
         std::wprintf(L"%s\n", line.c_str());
         std::fflush(stdout);
@@ -135,16 +136,16 @@ private:
 
 bool Confirm() {
     std::wprintf(
-        L"ATENÇÃO: isto bloqueia TODO o tráfego de rede exceto o que as regras ativas\n"
-        L"liberam, até você encerrar com Ctrl+C. Use em máquina virtual.\n"
-        L"Conexões remotas para esta máquina (RDP, SSH) serão bloqueadas.\n"
-        L"Continuar? [s/N] ");
+        L"WARNING: this blocks ALL network traffic except what the enabled rules\n"
+        L"allow, until you stop it with Ctrl+C. Use in a virtual machine.\n"
+        L"Remote connections to this machine (RDP, SSH) will be blocked.\n"
+        L"Continue? [y/N] ");
     std::fflush(stdout);
     wchar_t answer[16] = {};
     if (std::fgetws(answer, 16, stdin) == nullptr) {
         return false;
     }
-    return answer[0] == L's' || answer[0] == L'S' || answer[0] == L'y' || answer[0] == L'Y';
+    return answer[0] == L'y' || answer[0] == L'Y';
 }
 
 }  // namespace
@@ -176,22 +177,22 @@ int TestRun(int argc, wchar_t* argv[]) {
                 specs.push_back(std::move(spec));
             }
         } catch (const std::invalid_argument& e) {
-            std::fwprintf(stderr, L"fw: regra %lld \"%s\" inválida: %s\n",
+            std::fwprintf(stderr, L"fw: rule %lld \"%s\" is invalid: %s\n",
                           static_cast<long long>(rule.id), rule.name.c_str(),
                           fw::FromUtf8(e.what()).c_str());
             return 1;
         }
     }
-    std::wprintf(L"%zu regras ativas.\n", rules.size());
+    std::wprintf(L"%zu enabled rules.\n", rules.size());
     for (const std::wstring& w : warnings) {
-        std::wprintf(L"aviso: %s\n", w.c_str());
+        std::wprintf(L"warning: %s\n", w.c_str());
     }
     if (!warnings.empty()) {
         std::wprintf(L"\n");
     }
 
     if (opt.dryRun) {
-        std::wprintf(L"Filtros que seriam criados (%zu):\n", specs.size());
+        std::wprintf(L"Filters that would be created (%zu):\n", specs.size());
         for (const fw::FilterSpec& spec : specs) {
             std::wprintf(L"  %s\n", fw::Describe(spec).c_str());
         }
@@ -199,17 +200,35 @@ int TestRun(int argc, wchar_t* argv[]) {
     }
 
     if (!fw::IsProcessElevated()) {
-        std::fwprintf(stderr, L"fw: test-run exige um prompt de administrador (elevado).\n");
+        std::fwprintf(stderr, L"fw: test-run requires an administrator (elevated) prompt.\n");
         return 2;
     }
+    // Com o firewall instalado (M7b), os filtros persistentes do serviço já estão valendo (mesmo
+    // com ele parado): o test-run não se mistura com eles.
+    try {
+        fw::WfpEngine probe;
+        fw::CheckWfp(L"FwpmEngineOpen0", probe.Open(fw::WfpEngine::Session::Dynamic, L"atfw test-run"));
+        const fw::ProviderObjects found = fw::FindProviderObjects(probe.Get());
+        if (found.providerPersistent || found.sublayerPersistent) {
+            std::fwprintf(stderr,
+                          L"fw: the persistent firewall filters are installed (they apply even "
+                          L"with the service stopped).\n"
+                          L"fw: to use test-run, remove them first with: fw panic\n");
+            return 1;
+        }
+    } catch (const fw::WfpError& e) {
+        std::fwprintf(stderr, L"fw: %s\n", e.Describe().c_str());
+        return 1;
+    }
+
     if (!opt.yes && !Confirm()) {
-        std::wprintf(L"Cancelado.\n");
+        std::wprintf(L"Cancelled.\n");
         return 1;
     }
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_stopEvent == nullptr) {
-        std::fwprintf(stderr, L"fw: CreateEvent falhou (%s)\n",
+        std::fwprintf(stderr, L"fw: CreateEvent failed (%s)\n",
                       fw::ErrorMessage(GetLastError()).c_str());
         return 1;
     }
@@ -231,7 +250,7 @@ int TestRun(int argc, wchar_t* argv[]) {
             txn.Commit();
         }
 
-        std::wprintf(L"Filtros criados (%zu):\n", ids.size());
+        std::wprintf(L"Filters created (%zu):\n", ids.size());
         std::unordered_map<std::uint64_t, fw::Layer> blockFilters;
         for (size_t i = 0; i < specs.size(); ++i) {
             std::wprintf(L"  %6llu  %s\n", static_cast<unsigned long long>(ids[i]),
@@ -244,35 +263,35 @@ int TestRun(int argc, wchar_t* argv[]) {
         // Registro de bloqueios (SPEC 5.6).
         fw::NetEventCollection collection(engine.Get());
         if (collection.Changed()) {
-            std::wprintf(L"\nColeta de eventos de rede da WFP ligada (será desligada ao sair).\n");
+            std::wprintf(L"\nWFP network event collection turned on (it is turned off on exit).\n");
         }
         BlockLogger logger(*db);
         fw::NetEventMonitor monitor;
         monitor.Start(engine.Get(), std::move(blockFilters),
                       [&logger](const fw::BlockEvent& e) { logger.OnBlock(e); });
         if (opt.timeoutSeconds != 0) {
-            std::wprintf(L"\nFirewall ATIVO (sessão dinâmica). Encerra em %lu s ou com Ctrl+C.\n",
+            std::wprintf(L"\nFirewall ACTIVE (dynamic session). Ends in %lu s or with Ctrl+C.\n",
                          opt.timeoutSeconds);
         } else {
-            std::wprintf(L"\nFirewall ATIVO (sessão dinâmica). Ctrl+C para encerrar.\n");
+            std::wprintf(L"\nFirewall ACTIVE (dynamic session). Press Ctrl+C to stop.\n");
         }
         std::fflush(stdout);
 
         const DWORD wait = WaitForSingleObject(
             g_stopEvent, opt.timeoutSeconds != 0 ? opt.timeoutSeconds * 1000 : INFINITE);
-        std::wprintf(wait == WAIT_TIMEOUT ? L"\nTempo esgotado. " : L"\nEncerrando. ");
+        std::wprintf(wait == WAIT_TIMEOUT ? L"\nTime is up. " : L"\nStopping. ");
 
         monitor.Stop();
         collection.Restore();
         engine.Close();  // fecha a sessão dinâmica: a WFP remove provider, sublayer e filtros
-        std::wprintf(L"Filtros removidos. %llu bloqueios registrados (veja: fw events).\n",
+        std::wprintf(L"Filters removed. %llu blocks logged (see: fw events).\n",
                      logger.Total());
     } catch (const fw::WfpError& e) {
         std::fwprintf(stderr, L"fw: %s\n", e.Describe().c_str());
         if (e.Code() == static_cast<DWORD>(FWP_E_ALREADY_EXISTS)) {
             std::fwprintf(stderr,
-                          L"fw: provider/sublayer já existem: o serviço FwService (ou outro "
-                          L"`fw test-run`) está rodando. Pare-o antes: sc stop FwService\n");
+                          L"fw: provider/sublayer already exist: another `fw test-run` is "
+                          L"running (or the firewall was just installed; see: fw status)\n");
         }
         result = 1;
     }

@@ -126,9 +126,9 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 
 ### 5.5 Sessão e persistência
 
-- **Desenvolvimento:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. **Este é o padrão até a etapa M7.**
-- **Produção:** filtros **persistentes** (`FWPM_FILTER_FLAG_PERSISTENT`) e o "nega tudo" também como filtro de **boot** (`FWPM_FILTER_FLAG_BOOTTIME`), para proteger desde a inicialização, antes do serviço subir.
-- Ao iniciar, o serviço reconcilia: remove os filtros do seu provider que não correspondem ao banco e cria os que faltam.
+- **`fw test-run`:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. Com o firewall instalado (provider persistente), o `test-run` recusa e manda rodar `fw panic` antes.
+- **Serviço (M7b):** sessão estática; provider e sublayer **persistentes** (`FWPM_PROVIDER_FLAG_PERSISTENT`, `FWPM_SUBLAYER_FLAG_PERSISTENT`; o provider **sem** `serviceName`, para o BFE carregar os filtros mesmo com o serviço em início manual); nega-tudo e permissões **persistentes** (`FWPM_FILTER_FLAG_PERSISTENT`); e o nega-tudo também como filtro de **boot** (`FWPM_FILTER_FLAG_BOOTTIME`, que não se combina com o persistente: são filtros separados), que vale do início do driver de rede até o BFE subir. Os 4 nega-tudo persistentes e os 4 de boot têm **chave fixa** (`Guids.h`).
+- **Reconciliação** (ao iniciar e a cada alteração), numa transação: garante provider e sublayer; mantém os nega-tudo de chave fixa que já existem com o tempo de vida certo e cria os que faltam; apaga **todos os outros** filtros do provider; recria as permissões a partir do banco. A rede nunca fica sem filtro no meio da troca. Os filtros de boot que faltarem são criados noutra transação: se a WFP recusar, fica um aviso (log e status) e o serviço segue com os persistentes.
 - **Serviço parado** (decidido em 2026-12-19): os filtros persistentes **continuam valendo** (nega-tudo + regras ativas); só param os avisos e o registro de bloqueios. Um malware que derrube o serviço não libera a rede. Desligar o firewall de propósito: `fw panic` ou `FwService.exe uninstall` (que remove os filtros).
 
 ### 5.6 Registro de bloqueios
@@ -234,6 +234,8 @@ Sem detecção automática de programas. Quando o usuário libera um programa a 
 
 ## 9. Linha de comando (FwCli)
 
+As mensagens do `fw.exe` e do `FwService.exe` (console, log do serviço, avisos e erros do pipe) são **só em inglês** (decidido em 2026-12-19); a FwUI é multilíngue.
+
 ### 9.1 Comandos
 
 ```
@@ -256,6 +258,8 @@ fw test-run                       abre sessão DINÂMICA, aplica nega-tudo + reg
                                   imprime bloqueios ao vivo, e remove tudo ao sair (Ctrl+C)
 ```
 
+A partir da M7b, só funciona sem o firewall instalado (sem os filtros persistentes): antes, `fw panic`.
+
 ### 9.3 Emergência
 
 ```
@@ -268,7 +272,7 @@ Implementado na M7a (2026-12-19):
 1. Para o `FwService` (espera até 20 s) e muda a inicialização de automática para **manual**, para um reinício não reaplicar as regras que derrubaram a rede.
 2. Numa única transação da WFP, remove todos os filtros do provider em **todas** as camadas (inclusive de boot e desativados), a sublayer e o provider.
 3. `fw panic --dry-run` só mostra o que seria feito. Para voltar: `sc config FwService start= auto` e `sc start FwService`.
-- Verificação manual: `netsh wfp show filters file=-` (procurar "atfw") e `netsh wfp show boottimepolicy file=-`. O `netsh` não remove filtros; sem o `fw.exe`, a alternativa é `FwService.exe uninstall` (que, a partir da M7b, também remove os filtros).
+- Verificação manual: `netsh wfp show filters file=-` (procurar "atfw") e `netsh wfp show boottimepolicy file=-`. O `netsh` não remove filtros; sem o `fw.exe`, a alternativa é `FwService.exe uninstall` (que, a partir da M7b, também remove os filtros persistentes e de boot; o banco fica).
 
 ---
 
@@ -314,7 +318,7 @@ Telas mínimas da fase 1:
 
 ## 13. Regras para quem implementa
 
-1. **Nunca** criar filtros persistentes ou de boot antes da etapa M7. Até lá, apenas sessão dinâmica.
+1. Filtros persistentes e de boot só pelo serviço (a partir da M7b); o `fw test-run` usa apenas sessão dinâmica.
 2. Toda alteração de filtros dentro de transação; em erro, abortar a transação e manter o estado anterior.
 3. Checar e registrar o retorno (`DWORD`/`HRESULT`) de toda chamada WFP; nenhuma falha silenciosa.
 4. GUIDs de provider e sublayer definidos uma única vez em `FwCommon`.

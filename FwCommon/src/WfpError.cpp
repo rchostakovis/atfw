@@ -6,12 +6,12 @@ namespace fw {
 
 namespace {
 
-std::wstring FromModule(DWORD flags, HMODULE module, DWORD code) {
+std::wstring FromModule(DWORD flags, HMODULE module, DWORD code, DWORD language) {
     wchar_t* buffer = nullptr;
     const DWORD len = FormatMessageW(flags | FORMAT_MESSAGE_ALLOCATE_BUFFER |
                                          FORMAT_MESSAGE_IGNORE_INSERTS,
-                                     module, code, 0, reinterpret_cast<wchar_t*>(&buffer), 0,
-                                     nullptr);
+                                     module, code, language, reinterpret_cast<wchar_t*>(&buffer),
+                                     0, nullptr);
     std::wstring text;
     if (len != 0 && buffer != nullptr) {
         text.assign(buffer, len);
@@ -24,6 +24,14 @@ std::wstring FromModule(DWORD flags, HMODULE module, DWORD code) {
         LocalFree(buffer);
     }
     return text;
+}
+
+// Mensagens em inglês (as do fw.exe e do serviço são em inglês); sem o pacote de idioma inglês
+// instalado, cai no idioma do Windows.
+std::wstring FromModule(DWORD flags, HMODULE module, DWORD code) {
+    std::wstring text =
+        FromModule(flags, module, code, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US));
+    return text.empty() ? FromModule(flags, module, code, 0) : text;
 }
 
 }  // namespace
@@ -45,7 +53,7 @@ WfpError::WfpError(const wchar_t* call, DWORD code)
     : std::runtime_error("WFP call failed"), call_(call), code_(code) {}
 
 std::wstring WfpError::Describe() const {
-    return std::format(L"{} falhou ({})", call_, ErrorMessage(code_));
+    return std::format(L"{} failed ({})", call_, ErrorMessage(code_));
 }
 
 }  // namespace fw

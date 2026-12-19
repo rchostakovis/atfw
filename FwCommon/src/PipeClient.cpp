@@ -25,10 +25,10 @@ void PipeClient::Connect(DWORD timeoutMs) {
         }
         const DWORD err = GetLastError();
         if (err == ERROR_FILE_NOT_FOUND) {
-            throw ServiceError("o serviço FwService não está rodando", "unavailable");
+            throw ServiceError("the FwService service is not running", "unavailable");
         }
         if (err != ERROR_PIPE_BUSY || GetTickCount64() >= deadline) {
-            throw ServiceError(ToUtf8(L"não foi possível conectar ao serviço: " + ErrorMessage(err)),
+            throw ServiceError(ToUtf8(L"could not connect to the service: " + ErrorMessage(err)),
                                "io");
         }
         WaitNamedPipeW(name.c_str(), 500);
@@ -40,7 +40,7 @@ void PipeClient::WriteLine(const std::string& line) {
     DWORD written = 0;
     if (!WriteFile(pipe_, data.data(), static_cast<DWORD>(data.size()), &written, nullptr) ||
         written != data.size()) {
-        throw ServiceError(ToUtf8(L"falha ao enviar ao serviço: " + ErrorMessage(GetLastError())),
+        throw ServiceError(ToUtf8(L"failed to send to the service: " + ErrorMessage(GetLastError())),
                            "io");
     }
 }
@@ -54,7 +54,7 @@ std::optional<std::string> PipeClient::ReadLine() {
             return line;
         }
         if (buffer_.size() > kMaxMessageBytes) {
-            throw ServiceError("resposta do serviço grande demais", "io");
+            throw ServiceError("service response too large", "io");
         }
         char chunk[16384];
         DWORD read = 0;
@@ -63,7 +63,7 @@ std::optional<std::string> PipeClient::ReadLine() {
             if (err == ERROR_BROKEN_PIPE || err == ERROR_PIPE_NOT_CONNECTED || read == 0) {
                 return std::nullopt;
             }
-            throw ServiceError(ToUtf8(L"falha ao ler do serviço: " + ErrorMessage(err)), "io");
+            throw ServiceError(ToUtf8(L"failed to read from the service: " + ErrorMessage(err)), "io");
         }
         buffer_.append(chunk, read);
     }
@@ -78,11 +78,11 @@ Json PipeClient::Request(const std::string& cmd, const Json& args) {
     for (;;) {
         auto line = ReadLine();
         if (!line) {
-            throw ServiceError("o serviço fechou a conexão", "io");
+            throw ServiceError("the service closed the connection", "io");
         }
         Json response = Json::parse(*line, nullptr, false);
         if (response.is_discarded() || !response.is_object()) {
-            throw ServiceError("resposta inválida do serviço", "io");
+            throw ServiceError("invalid response from the service", "io");
         }
         if (!response.contains("id") || response["id"] != id) {
             continue;  // não é a resposta deste pedido (ex.: evento)
@@ -90,7 +90,7 @@ Json PipeClient::Request(const std::string& cmd, const Json& args) {
         if (response.value("ok", false)) {
             return response.contains("result") ? response["result"] : Json();
         }
-        throw ServiceError(response.value("error", std::string("erro desconhecido")),
+        throw ServiceError(response.value("error", std::string("unknown error")),
                            response.value("code", std::string("internal")));
     }
 }
@@ -102,7 +102,7 @@ std::optional<Json> PipeClient::ReadMessage() {
     }
     Json message = Json::parse(*line, nullptr, false);
     if (message.is_discarded()) {
-        throw ServiceError("mensagem inválida do serviço", "io");
+        throw ServiceError("invalid message from the service", "io");
     }
     return message;
 }

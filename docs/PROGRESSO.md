@@ -15,13 +15,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
 | **M6b** — FwUI: aviso de bloqueio + telas | ✅ aceita | `56b7b79` | [TESTE-M6b.md](TESTE-M6b.md) |
 | **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
-| M7b — persistência, filtro de boot, reconciliação | ⬜ | | |
+| **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | (a commitar) | [TESTE-M7b.md](TESTE-M7b.md) |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. **M7b**: filtros persistentes e de boot, e reconciliação ao iniciar o serviço (o `fw panic` já foi aceito).
-2. Conferir na VM a FwUI multilíngue (inglês padrão, pt-BR, espanhol).
+1. Conferir na VM a FwUI multilíngue (inglês padrão, pt-BR, espanhol): o `FwUI.exe` novo já está lá.
+2. Escolher a próxima frente: M8 (caminhos graváveis/versionados, assinatura) ou uma das pendências
+   (proteção contra adulteração por administrador: ACL nos filtros/serviço e vigiar mudanças na WFP).
 
 ## O que existe hoje
 
@@ -34,7 +35,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (237 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (325 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -53,6 +54,10 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | FwUI e UAC | a FwUI roda **sem elevação**; cada alteração abre uma cópia elevada (`FwUI.exe --apply`) só para gravá-la | malware não "clica" por você; decisão de 2026-12-19 |
 | Serviço parado | filtros **continuam valendo** (a partir da M7b); desligar = `fw panic` ou desinstalar | queda do serviço (ou malware) não libera a rede; decisão de 2026-12-19 |
 | `fw panic` | para o serviço, inicialização vira **manual**, remove tudo do provider numa transação | reiniciar não volta a travar a rede |
+| Reconciliação (M7b) | a cada início e alteração, numa transação: mantém os nega-tudo de **chave fixa**, apaga todo o resto do provider e recria as permissões do banco | simples e sem janela sem filtro; não precisa guardar ids |
+| Filtros de boot recusados | só aviso (log e status); o serviço segue com os persistentes | decisão de 2026-12-19 |
+| `fw test-run` com o firewall instalado | recusa e manda rodar `fw panic` antes | decisão de 2026-12-19 |
+| Idioma do `fw.exe` e do serviço | **só inglês** (a FwUI é multilíngue) | decisão de 2026-12-19 |
 | Quais bloqueios avisam | só **saída**; **não** System nem `svchost.exe` | entrada é ruído; negar svchost silenciaria todos os serviços |
 | "Não liberar" no aviso | **para sempre** (lista de programas negados no banco); a interface lista os negados e permite liberar depois | decisão do usuário em 2026-12-18 |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |
@@ -72,6 +77,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - O Windows Defender roda de um caminho **com versão** (`...\Platform\4.18.26100.4-0\...`) — caso da SPEC 7.3.
 - `nslookup` não usa o serviço DNS do Windows: com a regra DNS restrita ao `Dnscache`, ele é bloqueado
   (esperado); `Resolve-DnsName` funciona.
+- A WFP **aceita** o nega-tudo de boot na nossa sublayer/provider persistentes (M7b).
+- `netsh wfp show boottimepolicy` mostra a política de boot no formato do kernel, **sem nomes**: procurar
+  pelas chaves fixas (`kBootBlockKeys`), não por "atfw".
 
 ## Pendências e melhorias anotadas
 
@@ -81,6 +89,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [ ] Caminhos com versão (Defender, Discord...) e pastas graváveis — M8.
 - [ ] DHCP v4 também gera filtros nas camadas IPv6 (e DHCPv6 nas IPv4): inofensivo, mas dá para limitar
       por família.
+- [ ] Proteção contra adulteração por **administrador** (hoje só contra processos sem elevação): ACL nos
+      filtros WFP e no serviço restrita ao SYSTEM; vigiar mudanças na WFP (`FwpmFilterSubscribeChanges`)
+      e recriar/avisar. Não impede um administrador determinado (conversa de 2026-12-19).
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
@@ -90,12 +101,16 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       hora e fica gravado em `HKCU\Software\AnotherTinyFirewall\FwUI` (`Language`); a cópia elevada recebe
       `--lang`. No XAML: `{l:Tr Chave}`; no código: `Loc.T("Chave", ...)`. Testado no host (serviço `--no-wfp`
       + `--demo-block`), falta conferir na VM.
-- [ ] **Textos que vêm do serviço continuam em português**: nomes e descrições das regras de fábrica,
-      avisos (`warnings`) e mensagens de erro do pipe. Caminho provável: a FwUI traduzir as regras de fábrica
-      pelo `builtinKey` e o serviço devolver códigos em vez de frases. Mesmo assunto para as mensagens do `fw.exe`.
+- [x] **Mensagens do `fw.exe` e do `FwService.exe` só em inglês** (2026-12-19): console, log do serviço,
+      avisos e erros do pipe, nomes dos filtros na WFP (`atfw: block all`) e regras de fábrica de bancos
+      novos. Mensagens do Windows vêm em inglês quando o pacote de idioma existe. Bancos já criados mantêm
+      os nomes antigos (em português) das regras de fábrica. Os roteiros de teste antigos mostram a saída
+      em português da época.
+- [ ] FwUI: os textos que vêm do serviço (nomes das regras de fábrica, avisos, erros do pipe) aparecem em
+      inglês em qualquer idioma. Caminho provável: traduzir as regras de fábrica pelo `builtinKey` e o
+      serviço devolver códigos em vez de frases.
 - [ ] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios.
-- [ ] `fw test-run` depois de um `fw panic` pode avisar ao remover filtros que já não existem (a confirmar
-      no teste da M7a).
+- [x] `fw test-run` depois de um `fw panic`: não mostra aviso ao sair (confirmado no teste da M7a).
 - [ ] Pontos em aberto da SPEC 14: lista final de ICMPv6, serviços sem SID próprio, retenção de eventos,
       fase 2.
 
@@ -107,7 +122,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   negados) e M6b (FwUI com aviso de bloqueio), ambas aceitas na VM. M7 dividida: M7a (`fw panic`)
   implementada, **parou aqui, aguardando o teste na VM** ([TESTE-M7a.md](TESTE-M7a.md)); depois, M7b.
 - **2026-12-19 (tarde):** FwUI multilíngue (inglês padrão, pt-BR, espanhol), fora das etapas. **M7a aceita**
-  na VM; próximo: M7b.
+  na VM. M7b implementada (filtros persistentes e de boot, reconciliação, `uninstall` remove os filtros,
+  `test-run` recusa com o firewall instalado) e **aceita** na VM ([TESTE-M7b.md](TESTE-M7b.md)).
 
 ## Ambiente de desenvolvimento
 

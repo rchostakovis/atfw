@@ -10,13 +10,16 @@
 #include "fwcommon/NetEvents.h"
 #include "fwcommon/Protocol.h"
 #include "fwcommon/RuleText.h"
+#include "fwcommon/Guids.h"
 #include "fwcommon/Text.h"
+#include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpFilters.h"
 
 #include <windows.h>
 
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cwctype>
 #include <filesystem>
@@ -136,7 +139,83 @@ void TestBlockAll() {
         CHECK(s.action == fw::Action::Block);
         CHECK(s.weight == fw::kBlockAllWeight);
         CHECK(s.conditions.empty());
+        CHECK(s.lifetime == fw::Lifetime::Session);
+        CHECK(IsEqualGUID(s.key, GUID{}));
     }
+
+    // Serviço (M7b): chaves fixas, uma por camada, diferentes entre persistente e boot.
+    const auto persistent = fw::BuildBlockAllFilters(fw::Lifetime::Persistent);
+    const auto boot = fw::BuildBlockAllFilters(fw::Lifetime::BootTime);
+    CHECK(persistent.size() == 4 && boot.size() == 4);
+    for (size_t i = 0; i < 4; ++i) {
+        CHECK(persistent[i].lifetime == fw::Lifetime::Persistent);
+        CHECK(boot[i].lifetime == fw::Lifetime::BootTime);
+        CHECK(IsEqualGUID(persistent[i].key, fw::kBlockAllKeys[i]));
+        CHECK(IsEqualGUID(boot[i].key, fw::kBootBlockKeys[i]));
+        CHECK(persistent[i].layer == boot[i].layer);
+        for (size_t j = 0; j < 4; ++j) {
+            CHECK(!IsEqualGUID(fw::kBlockAllKeys[i], fw::kBootBlockKeys[j]));
+            CHECK(i == j || !IsEqualGUID(fw::kBlockAllKeys[i], fw::kBlockAllKeys[j]));
+        }
+    }
+}
+
+void TestPlanFilters() {
+    auto fixed = fw::BuildBlockAllFilters(fw::Lifetime::Persistent);
+    for (auto& s : fw::BuildBlockAllFilters(fw::Lifetime::BootTime)) {
+        fixed.push_back(s);
+    }
+    auto existing = [](std::uint64_t id, const GUID& key, bool persistent, bool boot) {
+        fw::ProviderFilter f;
+        f.id = id;
+        f.key = key;
+        f.persistent = persistent;
+        f.bootTime = boot;
+        return f;
+    };
+
+    // Primeira vez: nada existe -> cria os 8, não apaga nada.
+    auto plan = fw::PlanFilters({}, fixed);
+    CHECK(plan.add.size() == 8 && plan.remove.empty() && plan.kept.empty());
+
+    // Reinício do serviço: os 8 fixos ficam; permissões antigas (chave qualquer) saem.
+    std::vector<fw::ProviderFilter> all;
+    for (size_t i = 0; i < 4; ++i) {
+        all.push_back(existing(100 + i, fw::kBlockAllKeys[i], true, false));
+        all.push_back(existing(200 + i, fw::kBootBlockKeys[i], false, true));
+    }
+    GUID other{};
+    other.Data1 = 0x1234;
+    all.push_back(existing(300, other, true, false));
+    all.push_back(existing(301, GUID{}, true, false));
+    plan = fw::PlanFilters(all, fixed);
+    CHECK(plan.add.empty());
+    CHECK(plan.kept.size() == 8);
+    CHECK(plan.remove.size() == 2);
+    CHECK(std::find(plan.remove.begin(), plan.remove.end(), 300u) != plan.remove.end());
+    CHECK(std::find(plan.remove.begin(), plan.remove.end(), 301u) != plan.remove.end());
+    for (const auto& [index, id] : plan.kept) {
+        CHECK(IsEqualGUID(fixed[index].key, index < 4 ? fw::kBlockAllKeys[index]
+                                                      : fw::kBootBlockKeys[index - 4]));
+        CHECK(id == (index < 4 ? 100 + index : 200 + index - 4));
+    }
+
+    // Falta um de cada (alguém apagou): só esses são criados.
+    std::vector<fw::ProviderFilter> partial(all.begin() + 2, all.begin() + 8);  // sem 100 e 200
+    plan = fw::PlanFilters(partial, fixed);
+    CHECK(plan.add.size() == 2 && plan.remove.empty() && plan.kept.size() == 6);
+    CHECK(plan.add[0] == 0 && plan.add[1] == 4);
+
+    // Chave certa com tempo de vida errado (sessão dinâmica antiga): sai e é recriado.
+    plan = fw::PlanFilters({existing(400, fw::kBlockAllKeys[0], false, false)}, fixed);
+    CHECK(plan.remove.size() == 1 && plan.remove[0] == 400);
+    CHECK(plan.add.size() == 8);
+
+    // Chave duplicada não é mantida duas vezes.
+    plan = fw::PlanFilters({existing(1, fw::kBlockAllKeys[0], true, false),
+                            existing(2, fw::kBlockAllKeys[0], true, false)},
+                           fixed);
+    CHECK(plan.kept.size() == 1 && plan.remove.size() == 1 && plan.remove[0] == 2);
 }
 
 void TestTranslation() {
@@ -597,6 +676,7 @@ int wmain() {
         {L"lista de endereços", TestAddressList},
         {L"enums", TestEnums},
         {L"nega tudo", TestBlockAll},
+        {L"reconciliação: plano dos filtros", TestPlanFilters},
         {L"tradução regra -> filtros", TestTranslation},
         {L"regras padrão", TestDefaultRules},
         {L"banco SQLite", TestDatabase},

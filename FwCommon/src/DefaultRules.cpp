@@ -31,73 +31,73 @@ std::vector<Rule> DefaultRules() {
     Rule r;
 
     // --- Sistema ---
-    r = Make(L"loopback", L"Loopback", L"Tráfego local da própria máquina (127.0.0.1, ::1).",
+    r = Make(L"loopback", L"Loopback", L"Local traffic on this machine (127.0.0.1, ::1).",
              Category::System, Direction::Both, any, Protocol::Any);
     r.loopbackOnly = true;
     rules.push_back(r);
 
-    r = Make(L"dhcp-out", L"DHCP (saída)", L"Pedidos de endereço IPv4 ao servidor DHCP.",
+    r = Make(L"dhcp-out", L"DHCP (out)", L"IPv4 address requests to the DHCP server.",
              Category::System, Direction::Out, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(67)};
     r.localPorts = {P::Single(68)};
     rules.push_back(r);
 
-    r = Make(L"dhcp-in", L"DHCP (entrada)",
-             L"Respostas do servidor DHCP (broadcast podem não casar com o fluxo de saída).",
+    r = Make(L"dhcp-in", L"DHCP (in)",
+             L"DHCP server replies (broadcasts may not match the outbound flow).",
              Category::System, Direction::In, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(67)};
     r.localPorts = {P::Single(68)};
     rules.push_back(r);
 
-    r = Make(L"dhcpv6", L"DHCPv6", L"Configuração de endereço IPv6 via DHCPv6.", Category::System,
+    r = Make(L"dhcpv6", L"DHCPv6", L"IPv6 address configuration via DHCPv6.", Category::System,
              Direction::Both, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(547)};
     r.localPorts = {P::Single(546)};
     rules.push_back(r);
 
-    r = Make(L"icmpv6", L"ICMPv6 essencial",
-             L"Erros (1–4) e neighbor discovery (133–137); sem eles o IPv6 não funciona.",
+    r = Make(L"icmpv6", L"Essential ICMPv6",
+             L"Errors (1–4) and neighbor discovery (133–137); IPv6 does not work without them.",
              Category::System, Direction::Both, any, Protocol::IcmpV6);
     r.icmpTypes = {P::Range(1, 4), P::Range(133, 137)};
     rules.push_back(r);
 
     // --- Padrão ---
-    r = Make(L"dns", L"DNS", L"Resolução de nomes pelo cliente DNS do Windows.", Category::Default,
+    r = Make(L"dns", L"DNS", L"Name resolution by the Windows DNS client.", Category::Default,
              Direction::Out, {Program::FromService(L"Dnscache")}, Protocol::TcpUdp);
     r.remotePorts = {P::Single(53)};
     rules.push_back(r);
 
 
     // --- Catálogo (desativadas) ---
-    r = Make(L"ntp", L"NTP (hora)", L"Sincronização do relógio pelo serviço de hora do Windows.",
+    r = Make(L"ntp", L"NTP (time)", L"Clock synchronization by the Windows Time service.",
              Category::Catalog, Direction::Out, {Program::FromService(L"W32Time")},
              Protocol::Udp);
     r.remotePorts = {P::Single(123)};
     rules.push_back(r);
 
-    r = Make(L"ping-v4", L"Ping (IPv4)", L"Envio de echo request ICMP.", Category::Catalog,
+    r = Make(L"ping-v4", L"Ping (IPv4)", L"Sends ICMP echo requests.", Category::Catalog,
              Direction::Out, any, Protocol::Icmp);
     r.icmpTypes = {P::Single(8)};
     rules.push_back(r);
 
-    r = Make(L"ping-v6", L"Ping (IPv6)", L"Envio de echo request ICMPv6.", Category::Catalog,
+    r = Make(L"ping-v6", L"Ping (IPv6)", L"Sends ICMPv6 echo requests.", Category::Catalog,
              Direction::Out, any, Protocol::IcmpV6);
     r.icmpTypes = {P::Single(128)};
     rules.push_back(r);
 
-    r = Make(L"rdp-in", L"Área de Trabalho Remota", L"Aceita conexões RDP nesta máquina.",
+    r = Make(L"rdp-in", L"Remote Desktop", L"Accepts RDP connections to this machine.",
              Category::Catalog, Direction::In, {Program::FromService(L"TermService")},
              Protocol::Tcp);
     r.localPorts = {P::Single(3389)};
     rules.push_back(r);
 
-    r = Make(L"sshd-in", L"Servidor SSH", L"Aceita conexões SSH nesta máquina (OpenSSH Server).",
+    r = Make(L"sshd-in", L"SSH server", L"Accepts SSH connections to this machine (OpenSSH Server).",
              Category::Catalog, Direction::In,
              {Program::FromPath(L"%SystemRoot%\\System32\\OpenSSH\\sshd.exe")}, Protocol::Tcp);
     r.localPorts = {P::Single(22)};
     rules.push_back(r);
 
-    r = Make(L"smb-in", L"Compartilhamento (SMB)", L"Aceita acesso a pastas compartilhadas.",
+    r = Make(L"smb-in", L"File sharing (SMB)", L"Accepts access to shared folders.",
              Category::Catalog, Direction::In, {Program::SystemProcess()}, Protocol::Tcp);
     r.localPorts = {P::Single(445)};
     rules.push_back(r);

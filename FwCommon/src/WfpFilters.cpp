@@ -38,7 +38,7 @@ std::vector<Layer> LayersFor(Direction direction) {
         case Direction::Both:
             return {Layer::ConnectV4, Layer::ConnectV6, Layer::RecvAcceptV4, Layer::RecvAcceptV6};
     }
-    throw std::invalid_argument("direção inválida");
+    throw std::invalid_argument("invalid direction");
 }
 
 std::vector<std::uint32_t> ProtocolNumbers(Protocol protocol) {
@@ -56,7 +56,7 @@ std::vector<std::uint32_t> ProtocolNumbers(Protocol protocol) {
         case Protocol::IcmpV6:
             return {kProtoIcmpV6};
     }
-    throw std::invalid_argument("protocolo inválido");
+    throw std::invalid_argument("invalid protocol");
 }
 
 bool HasPorts(Protocol p) {
@@ -69,7 +69,7 @@ void AppendRanges(std::vector<Condition>& out, Condition::Field field,
                   const std::vector<PortRange>& ranges) {
     for (const PortRange& r : ranges) {
         if (r.first > r.last) {
-            throw std::invalid_argument("faixa de portas/tipos invertida");
+            throw std::invalid_argument("inverted port/type range");
         }
         out.push_back({.field = field, .first = r.first, .last = r.last});
     }
@@ -86,7 +86,7 @@ const GUID& LayerKey(Layer layer) {
         case Layer::RecvAcceptV6:
             return FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6;
     }
-    throw std::invalid_argument("camada inválida");
+    throw std::invalid_argument("invalid layer");
 }
 
 const GUID& FieldKey(Condition::Field field) {
@@ -108,7 +108,7 @@ const GUID& FieldKey(Condition::Field field) {
         case Condition::Field::RemoteAddress:
             return FWPM_CONDITION_IP_REMOTE_ADDRESS;
     }
-    throw std::invalid_argument("campo inválido");
+    throw std::invalid_argument("invalid field");
 }
 
 const wchar_t* FieldName(Condition::Field field) {
@@ -150,7 +150,7 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
         case ProgramKind::Path: {
             const std::wstring path = ExpandEnv(program.path);
             if (!FileExists(path)) {
-                warnings.push_back(std::format(L"regra \"{}\": programa não encontrado, ignorado: {}",
+                warnings.push_back(std::format(L"rule \"{}\": program not found, ignored: {}",
                                                rule.name, path));
                 return false;
             }
@@ -162,7 +162,7 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
         case ProgramKind::Service: {
             const auto sid = ServiceSid(program.serviceName);
             if (!sid) {
-                warnings.push_back(std::format(L"regra \"{}\": serviço não encontrado, ignorado: {}",
+                warnings.push_back(std::format(L"rule \"{}\": service not found, ignored: {}",
                                                rule.name, program.serviceName));
                 return false;
             }
@@ -180,7 +180,7 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
             label = L"System";
             return true;
     }
-    throw std::invalid_argument("tipo de programa inválido");
+    throw std::invalid_argument("invalid program kind");
 }
 
 struct ResolvedProgram {
@@ -190,21 +190,32 @@ struct ResolvedProgram {
 
 }  // namespace
 
-std::vector<FilterSpec> BuildBlockAllFilters() {
+std::vector<FilterSpec> BuildBlockAllFilters(Lifetime lifetime) {
     std::vector<FilterSpec> specs;
+    size_t i = 0;
     for (Layer layer : {Layer::ConnectV4, Layer::ConnectV6, Layer::RecvAcceptV4,
                         Layer::RecvAcceptV6}) {
-        specs.push_back({layer, Action::Block, kBlockAllWeight, L"atfw: nega tudo", {}});
+        FilterSpec spec{layer, Action::Block, kBlockAllWeight,
+                        lifetime == Lifetime::BootTime ? L"atfw: block all (boot)" : L"atfw: block all",
+                        {}};
+        spec.lifetime = lifetime;
+        if (lifetime == Lifetime::Persistent) {
+            spec.key = kBlockAllKeys[i];
+        } else if (lifetime == Lifetime::BootTime) {
+            spec.key = kBootBlockKeys[i];
+        }
+        specs.push_back(std::move(spec));
+        ++i;
     }
     return specs;
 }
 
 std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstring>& warnings) {
     if ((!rule.remotePorts.empty() || !rule.localPorts.empty()) && !HasPorts(rule.protocol)) {
-        throw std::invalid_argument("portas exigem protocolo TCP e/ou UDP");
+        throw std::invalid_argument("ports require protocol TCP and/or UDP");
     }
     if (!rule.icmpTypes.empty() && !IsIcmp(rule.protocol)) {
-        throw std::invalid_argument("tipos ICMP exigem protocolo ICMP ou ICMPv6");
+        throw std::invalid_argument("ICMP types require protocol ICMP or ICMPv6");
     }
 
     std::vector<ResolvedProgram> programs;
@@ -216,7 +227,7 @@ std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstr
     }
     if (programs.empty()) {
         warnings.push_back(std::format(
-            L"regra \"{}\": nenhum programa utilizável; a regra não gera filtros", rule.name));
+            L"rule \"{}\": no usable program; the rule creates no filters", rule.name));
         return {};
     }
 
@@ -325,13 +336,23 @@ void WfpTransaction::Commit() {
     active_ = false;
 }
 
-void AddProviderAndSublayer(HANDLE engine) {
+void AddProviderAndSublayer(HANDLE engine, bool persistent) {
+    AddProvider(engine, persistent);
+    AddSublayer(engine, persistent);
+}
+
+void AddProvider(HANDLE engine, bool persistent) {
+    // Sem serviceName: com ele, o BFE só carregaria os filtros persistentes com o serviço em
+    // início automático, e o `fw panic` o deixa em manual.
     FWPM_PROVIDER0 provider{};
+    provider.flags = persistent ? FWPM_PROVIDER_FLAG_PERSISTENT : 0;
     provider.providerKey = kProviderKey;
     provider.displayData.name = const_cast<wchar_t*>(L"Another Tiny Firewall");
     provider.displayData.description = const_cast<wchar_t*>(L"atfw provider");
     CheckWfp(L"FwpmProviderAdd0", FwpmProviderAdd0(engine, &provider, nullptr));
+}
 
+void AddSublayer(HANDLE engine, bool persistent) {
     GUID providerKey = kProviderKey;
     FWPM_SUBLAYER0 sublayer{};
     sublayer.subLayerKey = kSublayerKey;
@@ -339,6 +360,7 @@ void AddProviderAndSublayer(HANDLE engine) {
     sublayer.displayData.description = const_cast<wchar_t*>(L"atfw sublayer");
     sublayer.providerKey = &providerKey;
     sublayer.weight = kSublayerWeight;
+    sublayer.flags = persistent ? FWPM_SUBLAYER_FLAG_PERSISTENT : 0;
     CheckWfp(L"FwpmSubLayerAdd0", FwpmSubLayerAdd0(engine, &sublayer, nullptr));
 }
 
@@ -467,6 +489,10 @@ std::uint64_t AddFilter(HANDLE engine, const FilterSpec& spec) {
 
     GUID providerKey = kProviderKey;
     FWPM_FILTER0 filter{};
+    filter.filterKey = spec.key;
+    filter.flags = spec.lifetime == Lifetime::Persistent ? FWPM_FILTER_FLAG_PERSISTENT
+                   : spec.lifetime == Lifetime::BootTime ? FWPM_FILTER_FLAG_BOOTTIME
+                                                         : FWPM_FILTER_FLAG_NONE;
     filter.displayData.name = const_cast<wchar_t*>(spec.name.c_str());
     filter.providerKey = &providerKey;
     filter.layerKey = LayerKey(spec.layer);

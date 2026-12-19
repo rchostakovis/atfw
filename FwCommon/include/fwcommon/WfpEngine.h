@@ -20,7 +20,7 @@ public:
     WfpEngine& operator=(WfpEngine&& other) noexcept;
 
     // Abre o engine local. Retorna o código da WFP (ERROR_SUCCESS em caso de sucesso).
-    // Até a etapa M7 use sempre Session::Dynamic (SPEC 5.5 / 13.1).
+    // Dynamic: `fw test-run` (tudo some ao fechar). Static: o serviço, com filtros persistentes (M7b).
     [[nodiscard]] DWORD Open(Session session, const wchar_t* sessionName);
     void Close() noexcept;
 

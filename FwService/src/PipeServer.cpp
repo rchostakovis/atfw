@@ -111,7 +111,7 @@ void PipeServer::Start() {
     stopping_ = false;
     HANDLE first = CreateInstance(true);
     acceptThread_ = std::thread([this, first] { AcceptLoop(first); });
-    Log(L"pipe {} aceitando conexões", name_);
+    Log(L"pipe {} accepting connections", name_);
 }
 
 void PipeServer::AcceptLoop(HANDLE pipe) {
@@ -168,7 +168,7 @@ void PipeServer::Serve(HANDLE pipe, Connection* connection) {
         if (request.is_discarded() || !request.is_object() || !request.contains("cmd") ||
             !request["cmd"].is_string()) {
             response = {{"id", nullptr}, {"ok", false}, {"code", "invalid"},
-                        {"error", "pedido inválido: esperado {\"id\", \"cmd\", \"args\"}"}};
+                        {"error", "invalid request: expected {\"id\", \"cmd\", \"args\"}"}};
             if (!SendJson(pipe, response)) {
                 break;
             }
@@ -197,10 +197,10 @@ void PipeServer::Serve(HANDLE pipe, Connection* connection) {
         } catch (const RequestError& e) {
             response = {{"id", id}, {"ok", false}, {"code", e.Code()}, {"error", e.what()}};
             if (e.Code() == "forbidden") {
-                Log(L"pedido {} recusado: cliente sem administrador elevado", fw::FromUtf8(cmd));
+                Log(L"request {} refused: client is not an elevated administrator", fw::FromUtf8(cmd));
             }
         } catch (const std::exception& e) {
-            Log(L"erro interno em {}: {}", fw::FromUtf8(cmd), fw::FromUtf8(e.what()));
+            Log(L"internal error in {}: {}", fw::FromUtf8(cmd), fw::FromUtf8(e.what()));
             response = {{"id", id}, {"ok", false}, {"code", "internal"}, {"error", e.what()}};
         }
         if (!SendJson(pipe, response)) {
@@ -304,7 +304,7 @@ void PipeServer::Stop() noexcept {
         }
     }
     connections_.clear();
-    Log(L"pipe fechado");
+    Log(L"pipe closed");
 }
 
 }  // namespace fwsvc

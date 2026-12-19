@@ -17,12 +17,12 @@ std::wstring Str(const Json& j, const char* key, bool required = false) {
     const auto it = j.find(key);
     if (it == j.end() || it->is_null()) {
         if (required) {
-            throw std::invalid_argument(std::string("campo obrigatório ausente: ") + key);
+            throw std::invalid_argument(std::string("missing required field: ") + key);
         }
         return {};
     }
     if (!it->is_string()) {
-        throw std::invalid_argument(std::string("campo deve ser texto: ") + key);
+        throw std::invalid_argument(std::string("field must be a string: ") + key);
     }
     return FromUtf8(it->get<std::string>());
 }
@@ -33,7 +33,7 @@ bool Bool(const Json& j, const char* key, bool fallback) {
         return fallback;
     }
     if (!it->is_boolean()) {
-        throw std::invalid_argument(std::string("campo deve ser booleano: ") + key);
+        throw std::invalid_argument(std::string("field must be a boolean: ") + key);
     }
     return it->get<bool>();
 }
@@ -44,7 +44,7 @@ std::int64_t Int(const Json& j, const char* key, std::int64_t fallback) {
         return fallback;
     }
     if (!it->is_number_integer()) {
-        throw std::invalid_argument(std::string("campo deve ser inteiro: ") + key);
+        throw std::invalid_argument(std::string("field must be an integer: ") + key);
     }
     return it->get<std::int64_t>();
 }
@@ -96,7 +96,7 @@ Json ToJson(const Rule& r) {
 
 Rule RuleFromJson(const Json& j) {
     if (!j.is_object()) {
-        throw std::invalid_argument("regra deve ser um objeto JSON");
+        throw std::invalid_argument("rule must be a JSON object");
     }
     Rule r;
     r.id = Int(j, "id", 0);
@@ -120,11 +120,11 @@ Rule RuleFromJson(const Json& j) {
     const auto programs = j.find("programs");
     if (programs != j.end() && !programs->is_null()) {
         if (!programs->is_array()) {
-            throw std::invalid_argument("programs deve ser uma lista");
+            throw std::invalid_argument("programs must be a list");
         }
         for (const Json& pj : *programs) {
             if (!pj.is_object()) {
-                throw std::invalid_argument("programa deve ser um objeto JSON");
+                throw std::invalid_argument("program must be a JSON object");
             }
             Program p;
             p.kind = ParseProgramKind(Str(pj, "kind", true));
@@ -132,16 +132,16 @@ Rule RuleFromJson(const Json& j) {
             p.serviceName = Str(pj, "serviceName");
             p.signer = Str(pj, "signer");
             if (p.kind == ProgramKind::Path && p.path.empty()) {
-                throw std::invalid_argument("programa do tipo path sem caminho");
+                throw std::invalid_argument("program of kind path without a path");
             }
             if (p.kind == ProgramKind::Service && p.serviceName.empty()) {
-                throw std::invalid_argument("programa do tipo service sem nome de serviço");
+                throw std::invalid_argument("program of kind service without a service name");
             }
             r.programs.push_back(std::move(p));
         }
     }
     if (r.name.empty()) {
-        throw std::invalid_argument("a regra precisa de um nome");
+        throw std::invalid_argument("the rule needs a name");
     }
     return r;
 }
@@ -174,7 +174,7 @@ Json ToJson(const DeniedProgram& d) {
 
 DeniedProgram DeniedFromJson(const Json& j) {
     if (!j.is_object()) {
-        throw std::invalid_argument("programa negado deve ser um objeto JSON");
+        throw std::invalid_argument("denied program must be a JSON object");
     }
     DeniedProgram d;
     d.path = Str(j, "path", true);
@@ -186,7 +186,7 @@ DeniedProgram DeniedFromJson(const Json& j) {
 
 BlockEvent EventFromJson(const Json& j) {
     if (!j.is_object()) {
-        throw std::invalid_argument("evento deve ser um objeto JSON");
+        throw std::invalid_argument("event must be a JSON object");
     }
     BlockEvent e;
     e.id = Int(j, "id", 0);

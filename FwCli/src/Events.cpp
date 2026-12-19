@@ -40,7 +40,7 @@ int EventsFromDatabase(const std::wstring& dbPath, int last, bool follow) {
             lastId = e.id;
         }
         if (recent.empty() && !follow) {
-            std::wprintf(L"Nenhum bloqueio registrado.\n");
+            std::wprintf(L"No blocks logged.\n");
         }
         if (!follow) {
             return 0;
@@ -49,7 +49,7 @@ int EventsFromDatabase(const std::wstring& dbPath, int last, bool follow) {
             const auto tail = db->LoadRecentEvents(1);
             lastId = tail.empty() ? 0 : tail.back().id;
         }
-        std::wprintf(L"-- acompanhando novos bloqueios (Ctrl+C para sair) --\n");
+        std::wprintf(L"-- watching for new blocks (Ctrl+C to quit) --\n");
         std::fflush(stdout);
         for (;;) {
             Sleep(1000);
@@ -71,20 +71,20 @@ std::wstring FormatEvent(const fw::BlockEvent& e) {
     const std::wstring time = fw::LocalTimeText(e.time);
     const std::wstring proto = fw::ProtocolName(e.protocol);
     const bool icmp = e.protocol == 1 || e.protocol == 58;
-    const std::wstring app = e.appPath.empty() ? L"(programa desconhecido)" : e.appPath;
+    const std::wstring app = e.appPath.empty() ? L"(unknown program)" : e.appPath;
 
     std::wstring what;
     if (e.direction == fw::Direction::Out) {
-        what = L"saída   " + proto + L" para " + Endpoint(e.remoteAddress, e.remotePort, e.protocol);
+        what = L"out " + proto + L" to " + Endpoint(e.remoteAddress, e.remotePort, e.protocol);
     } else {
-        what = L"entrada " + proto + L" de " + Endpoint(e.remoteAddress, e.remotePort, e.protocol) +
-               (icmp ? L"" : L" na porta " + std::to_wstring(e.localPort));
+        what = L"in  " + proto + L" from " + Endpoint(e.remoteAddress, e.remotePort, e.protocol) +
+               (icmp ? L"" : L" on port " + std::to_wstring(e.localPort));
     }
     if (icmp) {
         // Nas camadas ALE, o tipo ICMP vem na porta local e o código na remota.
-        what += L" (tipo " + std::to_wstring(e.localPort) + L")";
+        what += L" (type " + std::to_wstring(e.localPort) + L")";
     }
-    return time + L"  " + what + L"  " + app + (e.denied ? L"  [negado]" : L"");
+    return time + L"  " + what + L"  " + app + (e.denied ? L"  [denied]" : L"");
 }
 
 int Events(int argc, wchar_t* argv[]) {
@@ -99,14 +99,14 @@ int Events(int argc, wchar_t* argv[]) {
             wchar_t* end = nullptr;
             const long v = std::wcstol(argv[++i], &end, 10);
             if (end == argv[i] || *end != L'\0' || v < 0 || v > 100000) {
-                std::fwprintf(stderr, L"fw: --last espera um número entre 0 e 100000\n");
+                std::fwprintf(stderr, L"fw: --last expects a number between 0 and 100000\n");
                 return 1;
             }
             last = static_cast<int>(v);
         } else if (arg == L"--db" && i + 1 < argc) {
             dbPath = argv[++i];
         } else {
-            std::fwprintf(stderr, L"fw: opção desconhecida para events: %s\n", argv[i]);
+            std::fwprintf(stderr, L"fw: unknown option for events: %s\n", argv[i]);
             return 1;
         }
     }
@@ -125,7 +125,7 @@ int Events(int argc, wchar_t* argv[]) {
             std::wprintf(L"%s\n", FormatEvent(fw::EventFromJson(j)).c_str());
         }
         if (recent->empty() && !follow) {
-            std::wprintf(L"Nenhum bloqueio registrado.\n");
+            std::wprintf(L"No blocks logged.\n");
         }
         if (!follow) {
             return 0;
@@ -133,24 +133,24 @@ int Events(int argc, wchar_t* argv[]) {
         if (!CallService(client, "subscribeEvents")) {
             return LastServiceExitCode();
         }
-        std::wprintf(L"-- acompanhando novos bloqueios (Ctrl+C para sair) --\n");
+        std::wprintf(L"-- watching for new blocks (Ctrl+C to quit) --\n");
         std::fflush(stdout);
         while (auto message = client.ReadMessage()) {
             if (message->contains("event")) {
                 std::wprintf(L"%s\n", FormatEvent(fw::EventFromJson((*message)["event"])).c_str());
             } else if (message->contains("dropped")) {
-                std::wprintf(L"-- %lld bloqueios não exibidos (excesso) --\n",
+                std::wprintf(L"-- %lld blocks not shown (overflow) --\n",
                              static_cast<long long>(message->value("dropped", 0)));
             }
             std::fflush(stdout);
         }
-        std::fwprintf(stderr, L"fw: o serviço encerrou a conexão\n");
+        std::fwprintf(stderr, L"fw: the service closed the connection\n");
         return 1;
     } catch (const fw::ServiceError& e) {
         std::fwprintf(stderr, L"fw: %s\n", fw::FromUtf8(e.what()).c_str());
         return 1;
     } catch (const std::invalid_argument& e) {
-        std::fwprintf(stderr, L"fw: resposta inválida do serviço: %s\n",
+        std::fwprintf(stderr, L"fw: invalid response from the service: %s\n",
                       fw::FromUtf8(e.what()).c_str());
         return 1;
     }

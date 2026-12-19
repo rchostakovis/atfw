@@ -1,4 +1,4 @@
-﻿#include "fwcommon/WfpCleanup.h"
+#include "fwcommon/WfpCleanup.h"
 
 #include "fwcommon/Guids.h"
 #include "fwcommon/WfpError.h"
@@ -21,10 +21,21 @@ std::wstring GuidText(const GUID& g) {
     return buffer;
 }
 
-// Nome curto da camada: o nome que a WFP dÃ¡ (FWPM_LAYER_ALE_AUTH_CONNECT_V4 -> ALE_AUTH_CONNECT_V4).
+// Nome curto da camada (FWPM_LAYER_ALE_AUTH_CONNECT_V4 -> ALE_AUTH_CONNECT_V4). O displayData da WFP
+// vem no idioma do Windows; só as camadas que não são nossas usam esse nome.
 std::wstring LayerText(const FWPM_LAYER0& layer) {
-    std::wstring name = layer.displayData.name ? layer.displayData.name : GuidText(layer.layerKey);
-    return name;
+    static const std::pair<const GUID*, const wchar_t*> kKnown[] = {
+        {&FWPM_LAYER_ALE_AUTH_CONNECT_V4, L"ALE_AUTH_CONNECT_V4"},
+        {&FWPM_LAYER_ALE_AUTH_CONNECT_V6, L"ALE_AUTH_CONNECT_V6"},
+        {&FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V4, L"ALE_AUTH_RECV_ACCEPT_V4"},
+        {&FWPM_LAYER_ALE_AUTH_RECV_ACCEPT_V6, L"ALE_AUTH_RECV_ACCEPT_V6"},
+    };
+    for (const auto& [key, name] : kKnown) {
+        if (IsEqualGUID(layer.layerKey, *key)) {
+            return name;
+        }
+    }
+    return layer.displayData.name ? layer.displayData.name : GuidText(layer.layerKey);
 }
 
 template <typename F>
@@ -72,12 +83,13 @@ ProviderObjects FindProviderObjects(HANDLE engine) {
         CheckWfp(L"FwpmFilterEnum0", rc);
         for (UINT32 i = 0; i < count; ++i) {
             const FWPM_FILTER0& f = *filters[i];
-            // O template jÃ¡ filtra pelo provider; confere de novo por seguranÃ§a.
+            // O template já filtra pelo provider; confere de novo por segurança.
             if (f.providerKey == nullptr || !IsEqualGUID(*f.providerKey, kProviderKey)) {
                 continue;
             }
             found.filters.push_back({
                 .id = f.filterId,
+                .key = f.filterKey,
                 .layer = LayerText(layer),
                 .name = f.displayData.name ? f.displayData.name : L"",
                 .persistent = (f.flags & FWPM_FILTER_FLAG_PERSISTENT) != 0,
@@ -91,6 +103,7 @@ ProviderObjects FindProviderObjects(HANDLE engine) {
     const DWORD subRc = FwpmSubLayerGetByKey0(engine, &kSublayerKey, &sublayer);
     if (subRc == ERROR_SUCCESS) {
         found.sublayer = true;
+        found.sublayerPersistent = (sublayer->flags & FWPM_SUBLAYER_FLAG_PERSISTENT) != 0;
         FwpmFreeMemory0(reinterpret_cast<void**>(&sublayer));
     } else if (subRc != static_cast<DWORD>(FWP_E_SUBLAYER_NOT_FOUND)) {
         CheckWfp(L"FwpmSubLayerGetByKey0", subRc);
@@ -100,6 +113,7 @@ ProviderObjects FindProviderObjects(HANDLE engine) {
     const DWORD provRc = FwpmProviderGetByKey0(engine, &kProviderKey, &provider);
     if (provRc == ERROR_SUCCESS) {
         found.provider = true;
+        found.providerPersistent = (provider->flags & FWPM_PROVIDER_FLAG_PERSISTENT) != 0;
         FwpmFreeMemory0(reinterpret_cast<void**>(&provider));
     } else if (provRc != static_cast<DWORD>(FWP_E_PROVIDER_NOT_FOUND)) {
         CheckWfp(L"FwpmProviderGetByKey0", provRc);
@@ -124,6 +138,36 @@ ProviderObjects RemoveProviderObjects(HANDLE engine) {
     }
     txn.Commit();
     return found;
+}
+
+FilterPlan PlanFilters(const std::vector<ProviderFilter>& existing,
+                       const std::vector<FilterSpec>& fixed) {
+    FilterPlan plan;
+    std::vector<bool> keep(existing.size(), false);
+    for (size_t i = 0; i < fixed.size(); ++i) {
+        const FilterSpec& spec = fixed[i];
+        const bool wantPersistent = spec.lifetime == Lifetime::Persistent;
+        const bool wantBoot = spec.lifetime == Lifetime::BootTime;
+        bool found = false;
+        for (size_t j = 0; j < existing.size() && !found; ++j) {
+            const ProviderFilter& f = existing[j];
+            if (!keep[j] && IsEqualGUID(f.key, spec.key) && f.persistent == wantPersistent &&
+                f.bootTime == wantBoot) {
+                keep[j] = true;
+                plan.kept.emplace_back(i, f.id);
+                found = true;
+            }
+        }
+        if (!found) {
+            plan.add.push_back(i);
+        }
+    }
+    for (size_t j = 0; j < existing.size(); ++j) {
+        if (!keep[j]) {
+            plan.remove.push_back(existing[j].id);
+        }
+    }
+    return plan;
 }
 
 }  // namespace fw

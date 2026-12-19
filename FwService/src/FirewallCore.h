@@ -4,6 +4,7 @@
 #include "fwcommon/Database.h"
 #include "fwcommon/NetEvents.h"
 #include "fwcommon/Protocol.h"
+#include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpEngine.h"
 
 #include <cstdint>
@@ -44,7 +45,7 @@ public:
 
     // Abre o banco e a WFP e aplica as regras ativas. Lança em falha.
     void Start();
-    // Para o monitor e fecha a sessão (até a M7, os filtros somem com ela).
+    // Para o monitor e fecha a sessão. Os filtros persistentes continuam valendo (SPEC 5.5).
     void Stop() noexcept;
 
     // Executa um comando do protocolo. `elevatedAdmin`: o cliente é administrador elevado.
@@ -64,9 +65,12 @@ private:
         size_t activeRules = 0;
     };
 
-    // Recalcula os filtros PERMIT a partir do banco e troca os antigos numa transação.
+    // Reconciliação (SPEC 5.5): numa transação, garante provider, sublayer e nega-tudo
+    // persistentes, apaga os demais filtros do provider e recria as permissões a partir do banco.
+    // Depois, noutra transação, cria os nega-tudo de boot que faltarem (falha = só aviso).
     // Exige mutex_. Lança WfpError (estado anterior mantido) ou DatabaseError.
     void ApplyLocked();
+    void EnsureProviderAndSublayer(const fw::ProviderObjects& found);
     void OnBlock(const fw::BlockEvent& event);
 
     fw::Json Status();
@@ -96,7 +100,10 @@ private:
     fw::WfpEngine engine_;
     std::unique_ptr<fw::NetEventCollection> collection_;
     fw::NetEventMonitor monitor_;
-    std::vector<std::uint64_t> blockIds_;
+    std::unordered_map<std::uint64_t, fw::Layer> blockFilters_;  // nega-tudo persistentes
+    size_t bootFilters_ = 0;
+    std::wstring bootWarning_;  // falha ao criar os filtros de boot (vazio = ok)
+    bool monitoring_ = false;
     Applied applied_;
     std::unordered_set<std::wstring> denied_;  // chaves (ProgramKey) da lista de negados
     std::wstring startedAt_;

@@ -27,7 +27,7 @@ std::wstring ProgramArg(const wchar_t* arg) {
 
 int Deny(int argc, wchar_t* argv[], bool deny) {
     if (argc != 3) {
-        std::fwprintf(stderr, L"Uso: fw %s <caminho do programa>\n", deny ? L"deny" : L"undeny");
+        std::fwprintf(stderr, L"Usage: fw %s <program path>\n", deny ? L"deny" : L"undeny");
         return 1;
     }
     fw::PipeClient client;
@@ -39,14 +39,14 @@ int Deny(int argc, wchar_t* argv[], bool deny) {
     const std::wstring path = fw::FromUtf8(result->value("path", std::string()));
     if (deny) {
         std::wprintf(result->value("added", false)
-                         ? L"Programa negado: %s\nContinua bloqueado e não gera mais aviso.\n"
-                         : L"Já estava na lista de negados: %s\n",
+                         ? L"Program denied: %s\nIt stays blocked and no longer causes notifications.\n"
+                         : L"Already on the denied list: %s\n",
                      path.c_str());
     } else {
         std::wprintf(result->value("removed", false)
-                         ? L"Retirado da lista de negados: %s\nO próximo bloqueio volta a gerar "
-                           L"aviso (para liberar, crie uma regra: fw allow).\n"
-                         : L"Não estava na lista de negados: %s\n",
+                         ? L"Removed from the denied list: %s\nThe next block will cause a "
+                           L"notification again (to allow it, create a rule: fw allow).\n"
+                         : L"Not on the denied list: %s\n",
                      path.c_str());
     }
     return 0;
@@ -54,7 +54,7 @@ int Deny(int argc, wchar_t* argv[], bool deny) {
 
 int DeniedList(int argc, wchar_t* argv[]) {
     if (argc != 2) {
-        std::fwprintf(stderr, L"fw: opção desconhecida para denied: %s\n", argv[2]);
+        std::fwprintf(stderr, L"fw: unknown option for denied: %s\n", argv[2]);
         return 1;
     }
     fw::PipeClient client;
@@ -63,18 +63,18 @@ int DeniedList(int argc, wchar_t* argv[]) {
         return LastServiceExitCode();
     }
     if (result->empty()) {
-        std::wprintf(L"Nenhum programa negado.\n");
+        std::wprintf(L"No denied programs.\n");
         return 0;
     }
-    std::wprintf(L"Programas negados (bloqueados, sem aviso):\n");
+    std::wprintf(L"Denied programs (blocked, no notification):\n");
     for (const auto& j : *result) {
         const fw::DeniedProgram d = fw::DeniedFromJson(j);
         std::wprintf(L"  %s\n", d.path.c_str());
-        std::wprintf(L"      negado em %s; ", fw::LocalTimeText(d.deniedAt).c_str());
+        std::wprintf(L"      denied on %s; ", fw::LocalTimeText(d.deniedAt).c_str());
         if (d.lastBlockedAt.empty()) {
-            std::wprintf(L"nenhum bloqueio registrado\n");
+            std::wprintf(L"no blocks logged\n");
         } else {
-            std::wprintf(L"%lld bloqueio(s) desde então, último em %s\n",
+            std::wprintf(L"%lld block(s) since then, last on %s\n",
                          static_cast<long long>(d.blockedSince),
                          fw::LocalTimeText(d.lastBlockedAt).c_str());
         }
