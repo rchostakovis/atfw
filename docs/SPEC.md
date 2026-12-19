@@ -330,6 +330,6 @@ Telas mínimas da fase 1:
 - [ ] Lista final de tipos ICMPv6 e tratamento de DHCP/DHCPv6 (validar em VM).
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
 - [ ] Retenção do log de eventos (dias / tamanho máximo). *Provisório: últimos 100.000 eventos.*
-- [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão** e pt-BR como tradução. Ainda não implementado (pendência da FwUI).
+- [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão** e pt-BR como tradução; o usuário escolhe o idioma numa **opção da interface**. Ainda não implementado (pendência da FwUI).
 - [x] "Não liberar" → **para sempre** (lista de programas negados no banco); pela interface o usuário pode liberar depois.
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.
