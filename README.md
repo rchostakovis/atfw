@@ -3,7 +3,7 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M6a — denied programs; next: the WPF UI with block notifications).
+> **Status:** early development (milestone M6b — WPF UI with block notifications).
 > Filters are still *dynamic*: protection starts when the service starts and stops when it stops.
 
 ## What it does
@@ -37,7 +37,7 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 | `FwCommon`  | C++20 | static library: GUIDs, WFP RAII wrappers, rule model, SQLite access, pipe protocol |
 | `FwService` | C++20 | Windows service; the only component that creates or removes WFP filters |
 | `FwCli`     | C++20 | command line tool (`fw.exe`): administration, testing and emergency recovery |
-| `FwUI`      | C# / WPF (.NET 10) | graphical interface: rules, live block log, rule wizard, status |
+| `FwUI`      | C# / WPF (.NET 10) | tray app: block notifications (allow / don't allow), rules, denied programs, live block log, rule wizard, status |
 | `FwTests`   | C++20 | unit tests for `FwCommon` (no admin rights or WFP needed): run `bin\x64\Debug\FwTests.exe` |
 
 **Phase 1** (current) runs entirely in user mode: static WFP filters plus a log of what was blocked.
@@ -67,6 +67,12 @@ msbuild Firewall.slnx -restore -p:Configuration=Debug -p:Platform=x64
 
 The C++ binaries (`fw.exe`, `FwService.exe`) end up in `bin\x64\<Configuration>\`. They link the C runtime
 statically and only depend on Windows DLLs.
+
+To get a single `FwUI.exe` that needs no .NET installed (for the VM):
+
+```
+dotnet publish FwUI/FwUI.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o bin\x64\Release\FwUI-publish
+```
 
 ## Usage (in a VM!)
 

@@ -13,13 +13,15 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
 | **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
-| M6b — interface WPF + aviso de bloqueio | ⬜ **próxima** | | |
+| **M6b** — FwUI: aviso de bloqueio + telas | 🟡 **implementada, falta testar na VM** | — | [TESTE-M6b.md](TESTE-M6b.md) |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. M6b — FwUI (WPF): aviso de bloqueio com "Liberar" / "Não liberar" e as telas da SPEC 10.
+1. Rodar o roteiro [TESTE-M6b.md](TESTE-M6b.md) na VM. Copiar também o `FwUI.exe` publicado
+   (`bin\x64\Release\FwUI-publish\FwUI.exe`, autocontido; gerado pelo `dotnet publish` do README).
+2. Registrar o resultado no fim do TESTE-M6b.md e seguir para a M7 (persistência, filtro de boot, `fw panic`).
 
 ## O que existe hoje
 
@@ -33,7 +35,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`,
   `test-run` (modo de teste sem serviço), `version`.
 - **FwTests**: testes de unidade sem administrador nem WFP (237 verificações).
-- **FwUI**: só a janela provisória (WPF, .NET 10).
+- **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
+  (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
+  Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
+  pela cópia elevada `FwUI.exe --apply` (UAC); instância única; início com o Windows (HKCU Run).
+  Build Debug: `--demo-block` injeta bloqueios falsos para ver o aviso sem a WFP.
 
 ## Decisões tomadas
 
@@ -44,6 +50,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Programas da regra | tabela `rule_programs` (vários por regra) em vez de campos na `rules` | um programa e seu atualizador, por exemplo; sugerido na SPEC 6.1 |
 | Regra sem programa | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
 | Liberação de programas | **sempre explícita** (2026-12-18): sem detecção automática; sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica; o usuário é avisado do bloqueio e decide | nada sai sem o usuário saber; M5 cancelada |
+| FwUI e UAC | a FwUI roda **sem elevação**; cada alteração abre uma cópia elevada (`FwUI.exe --apply`) só para gravá-la | malware não "clica" por você; decisão de 2026-12-19 |
+| Quais bloqueios avisam | só **saída**; **não** System nem `svchost.exe` | entrada é ruído; negar svchost silenciaria todos os serviços |
 | "Não liberar" no aviso | **para sempre** (lista de programas negados no banco); a interface lista os negados e permite liberar depois | decisão do usuário em 2026-12-18 |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |
 | Serviço do Windows | `svchost.exe` + `ALE_USER_ID` com SID do serviço | validado na VM com Dnscache e Dhcp |

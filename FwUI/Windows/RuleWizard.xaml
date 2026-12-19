@@ -1,0 +1,84 @@
+<Window x:Class="FwUI.Windows.RuleWizard"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Regra do firewall" Width="580" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" ShowInTaskbar="True">
+    <StackPanel Margin="16">
+        <TextBlock x:Name="Intro" TextWrapping="Wrap" Margin="0,0,0,12" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="Nome:" VerticalAlignment="Center" />
+            <TextBox Grid.Row="0" Grid.Column="1" x:Name="NameBox" Margin="0,3" />
+
+            <TextBlock Grid.Row="1" Text="Programa:" Margin="0,6,0,0" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,3">
+                <RadioButton x:Name="PathRadio" Content="Arquivo (.exe)" GroupName="Program"
+                             IsChecked="True" Checked="OnInputChanged" />
+                <DockPanel Margin="18,3,0,6">
+                    <Button DockPanel.Dock="Right" Content="Procurar…" Margin="6,0,0,0"
+                            Padding="8,1" Click="OnBrowse" />
+                    <TextBox x:Name="PathBox" TextChanged="OnInputChanged" />
+                </DockPanel>
+                <RadioButton x:Name="ServiceRadio" Content="Serviço do Windows (nome curto, ex.: wuauserv)"
+                             GroupName="Program" Checked="OnInputChanged" />
+                <TextBox x:Name="ServiceBox" Margin="18,3,0,6" TextChanged="OnInputChanged" />
+                <RadioButton x:Name="AnyRadio" Content="Qualquer programa (desencorajado)"
+                             GroupName="Program" Checked="OnInputChanged" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="2" Text="Direção:" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="2" Grid.Column="1" x:Name="DirectionBox" Margin="0,3"
+                      SelectionChanged="OnInputChanged">
+                <ComboBoxItem Tag="out" Content="Saída (este computador → rede)" IsSelected="True" />
+                <ComboBoxItem Tag="in" Content="Entrada (rede → este computador)" />
+                <ComboBoxItem Tag="both" Content="Ambas" />
+            </ComboBox>
+
+            <TextBlock Grid.Row="3" Text="Protocolo:" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="3" Grid.Column="1" x:Name="ProtocolBox" Margin="0,3"
+                      SelectionChanged="OnInputChanged">
+                <ComboBoxItem Tag="tcp" Content="TCP" IsSelected="True" />
+                <ComboBoxItem Tag="udp" Content="UDP" />
+                <ComboBoxItem Tag="tcp_udp" Content="TCP e UDP" />
+                <ComboBoxItem Tag="icmp" Content="ICMP" />
+                <ComboBoxItem Tag="icmpv6" Content="ICMPv6" />
+                <ComboBoxItem Tag="any" Content="Qualquer" />
+            </ComboBox>
+
+            <TextBlock Grid.Row="4" x:Name="RemotePortsLabel" Text="Portas remotas:" VerticalAlignment="Center" />
+            <TextBox Grid.Row="4" Grid.Column="1" x:Name="RemotePortsBox" Margin="0,3"
+                     TextChanged="OnInputChanged" />
+
+            <TextBlock Grid.Row="5" x:Name="LocalPortsLabel" Text="Portas locais:" VerticalAlignment="Center" />
+            <TextBox Grid.Row="5" Grid.Column="1" x:Name="LocalPortsBox" Margin="0,3" />
+
+            <TextBlock Grid.Row="6" Text="Endereços remotos:" VerticalAlignment="Center" />
+            <TextBox Grid.Row="6" Grid.Column="1" x:Name="AddressesBox" Margin="0,3" />
+        </Grid>
+
+        <CheckBox x:Name="QuicBox" Margin="130,6,0,0" IsChecked="True"
+                  Content="Também liberar UDP 443 (HTTP/3, QUIC): cria uma segunda regra" />
+        <TextBlock Margin="130,6,0,0" Foreground="Gray" TextWrapping="Wrap" FontSize="11"
+                   Text="Portas: 443 | 80, 443 | 1024-65535; vazio = qualquer. Endereços: 10.0.0.0/8, 192.168.1.10; vazio = qualquer." />
+        <TextBlock x:Name="WarningText" Margin="0,10,0,0" Foreground="#B35C00" TextWrapping="Wrap" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="SaveButton" Content="Liberar" IsDefault="True" MinWidth="90"
+                    Padding="10,3" Click="OnSave" />
+            <Button Content="Cancelar" IsCancel="True" MinWidth="90" Padding="10,3" Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>
