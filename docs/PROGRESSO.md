@@ -104,8 +104,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [x] **FwUI caía ao parar o serviço** (2026-12-19): fechar a conexão com o pipe quebrado lançava `IOException`
       na thread de bloqueios. Fechar a conexão agora não falha e a thread sobrevive a qualquer erro; conferido na VM
       (continua na bandeja e reconecta).
-- [ ] Reconciliação não confere o **nome** dos nega-tudo de chave fixa: os criados antes da tradução ficam
-      com o nome em português (`atfw: nega tudo`) até um `fw panic`. Sem efeito no funcionamento.
+- [x] ~~Reconciliação conferir o **nome** dos nega-tudo de chave fixa~~ — não vamos fazer (2026-12-19): só
+      afeta os filtros criados antes da tradução (`atfw: nega tudo`), sem efeito no funcionamento; um `fw panic`
+      seguido de iniciar o serviço os recria em inglês.
 - [ ] Avisos do `fw status` com horário em UTC: mostrar na hora local.
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
