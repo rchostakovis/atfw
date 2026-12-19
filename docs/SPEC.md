@@ -21,7 +21,7 @@ Construir um firewall para Windows 10/11 (x64) baseado na **Windows Filtering Pl
 | Direção | Comportamento padrão |
 |---|---|
 | **Entrada** (internet → local) | **Tudo bloqueado.** Só passa o que o usuário liberar explicitamente. Respostas a conexões iniciadas localmente não são afetadas (a WFP rastreia o fluxo). |
-| **Saída** (local → internet) | **Tudo bloqueado**, exceto as regras padrão ativas (seção 6). |
+| **Saída** (local → internet) | **Tudo bloqueado**, exceto as regras de sistema ativas (seção 7). Nenhum programa do usuário (navegador, cliente de e-mail...) vem liberado. |
 
 Princípios:
 
@@ -29,6 +29,7 @@ Princípios:
 2. Regras de permissão combinam **programa + protocolo + porta** (e, opcionalmente, endereço remoto). Uma regra sem programa ("qualquer programa") é permitida, mas desencorajada.
 3. Regras "de sistema" (loopback, DHCP, ICMPv6 essencial) vêm ativas e protegidas: o usuário pode desligá-las, mas com aviso explícito de que a rede pode parar.
 4. Regras do **catálogo** existem desativadas e exigem ação do usuário para serem ligadas.
+5. **Liberação sempre explícita** (decidido em 2026-12-18): nada é liberado por detecção automática. Quando um programa tenta conectar e é bloqueado, o usuário é **avisado** e decide se libera ou não (seção 10).
 
 ---
 
@@ -36,7 +37,8 @@ Princípios:
 
 ### Fase 1 — Modo usuário (sem driver) ← **escopo atual**
 - Filtros estáticos na WFP criados por um serviço Windows.
-- Bloqueios são **registrados** (via eventos de rede da WFP) e mostrados na interface; o usuário cria/ativa a regra **depois** do bloqueio.
+- Bloqueios são **registrados** (via eventos de rede da WFP) e o usuário é **avisado**; ele cria a regra **depois** do bloqueio.
+- Limitação: sem driver, a conexão não fica esperando a resposta. A primeira tentativa falha, e o programa precisa tentar de novo depois da liberação (a maioria tenta sozinha; navegador: recarregar).
 - Nenhum código em modo kernel.
 
 ### Fase 2 — Callout driver (futuro, não implementar agora)
@@ -167,7 +169,7 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 | `builtin` | bool | veio com o produto (não pode ser apagada, só desativada) |
 | `created_at` / `updated_at` | data/hora | |
 
-Uma regra de "programa" pode referenciar vários executáveis (ex.: HTTPS para vários navegadores). Implementação sugerida: tabela `rule_programs (rule_id, kind, path, service_name, signer)`.
+Uma regra de "programa" pode referenciar vários executáveis (ex.: um programa e seu atualizador). Implementação sugerida: tabela `rule_programs (rule_id, kind, path, service_name, signer)`.
 
 ### 6.2 Banco (SQLite)
 
@@ -187,33 +189,29 @@ Arquivo em `%ProgramData%\Firewall\firewall.db`, com ACL: `SYSTEM` e `Administra
 | DHCPv6 | ambas | serviço `Dhcp` | UDP | 547 | 546 | ✅ | Sistema |
 | ICMPv6 essencial | ambas | qualquer | ICMPv6 | tipos 1, 2, 3, 4, 133–137 | — | ✅ | Sistema |
 | DNS | saída | serviço `Dnscache` | TCP+UDP | 53 | — | ✅ | Padrão |
-| HTTP | saída | navegadores detectados | TCP | 80 | — | ✅ | Padrão |
-| HTTPS | saída | navegadores detectados | TCP+UDP | 443 | — | ✅ | Padrão |
-| SSH | saída | clientes SSH detectados | TCP | 22 | — | ✅ | Padrão |
-| FTP (passivo) | saída | clientes FTP detectados | TCP | 21, 1024–65535 | — | ✅ | Padrão |
 | NTP (hora) | saída | serviço `W32Time` | UDP | 123 | — | ⬜ | Catálogo |
-| E-mail | saída | clientes de e-mail | TCP | 587, 465, 993, 995 | — | ⬜ | Catálogo |
 | Ping | saída | qualquer | ICMP/ICMPv6 | echo request | — | ⬜ | Catálogo |
 | Área de Trabalho Remota | entrada | serviço `TermService` | TCP | — | 3389 | ⬜ | Catálogo |
 | Servidor SSH | entrada | `sshd.exe` | TCP | — | 22 | ⬜ | Catálogo |
 | Compartilhamento (SMB) | entrada | System | TCP | — | 445 | ⬜ | Catálogo |
 
 Notas:
-- **HTTPS inclui UDP 443** por causa do HTTP/3 (QUIC).
-- **DNS** usa TCP e UDP (respostas grandes caem para TCP). Navegadores com DNS próprio/DoH usam 443, já coberto.
-- **FTP ativo não é suportado** (exige conexão de entrada do servidor). Somente passivo; recomendar SFTP (usa a regra SSH).
+- **Sem regras para programas do usuário** (decidido em 2026-12-18). HTTP, HTTPS, SSH, FTP e e-mail saíram da tabela: cada programa é liberado pelo usuário, a partir do aviso de bloqueio.
+- **DNS** usa TCP e UDP (respostas grandes caem para TCP). Navegadores com DNS próprio/DoH usam 443 e entram na regra do navegador.
 - **DHCP de entrada** é necessário porque as respostas do servidor DHCP (broadcast) podem não casar com o fluxo de saída.
 - A lista de tipos ICMPv6 e o tratamento de DHCP devem ser **validados em VM** (máquina precisa obter IP v4/v6 e resolver nomes com o firewall ativo).
 
-### 7.2 Detecção de programas
+### 7.2 Sugestões do assistente ao liberar
 
-Na instalação e sob demanda (`fw detect`), procurar executáveis conhecidos e preencher as regras padrão com os encontrados:
+Sem detecção automática de programas. Quando o usuário libera um programa a partir de um bloqueio, o assistente sugere as portas pelo destino bloqueado:
 
-| Grupo | Executáveis (exemplos; verificar `Program Files`, `Program Files (x86)` e `%LocalAppData%` de cada usuário) |
+| Destino bloqueado | Sugestão |
 |---|---|
-| Navegadores | `chrome.exe`, `msedge.exe`, `firefox.exe`, `brave.exe`, `opera.exe` |
-| SSH | `%SystemRoot%\System32\OpenSSH\ssh.exe` (+ `scp.exe`, `sftp.exe`), `putty.exe` |
-| FTP | `filezilla.exe`, `WinSCP.exe` |
+| TCP 80 ou 443 | TCP 80, 443 + **UDP 443** (HTTP/3, QUIC) |
+| TCP 22 | TCP 22 (SSH; SCP/SFTP usam a mesma) |
+| TCP 21 | TCP 21 + 1024–65535 (FTP **passivo**; FTP ativo não é suportado, recomendar SFTP) |
+| TCP 587, 465, 993, 995 | as quatro (envio e leitura de e-mail) |
+| outros | só o protocolo e a porta bloqueados |
 
 ### 7.3 Riscos de identificação por caminho
 
@@ -227,7 +225,7 @@ Na instalação e sob demanda (`fw detect`), procurar executáveis conhecidos e 
 
 - Nome: `\\.\pipe\FwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
-- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `detectPrograms`, `status`.
+- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`.
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
 
 ---
@@ -244,7 +242,6 @@ fw disable <id|nome>              desativa regra
 fw allow <programa> <proto> <porta> [--in] [--remote <ip/cidr>]
 fw delete <id>
 fw events [--last N] [--follow]   últimos bloqueios
-fw detect                         detecta navegadores/clientes e atualiza regras padrão
 ```
 
 ### 9.2 Modo de teste (sem serviço)
@@ -268,10 +265,11 @@ Deve funcionar mesmo com o serviço parado ou corrompido (fala direto com a WFP)
 
 Telas mínimas da fase 1:
 
+0. **Aviso de bloqueio** — a FwUI roda na sessão do usuário (ícone na bandeja, inicia com o login), assina os bloqueios do serviço e mostra um aviso quando um programa sem regra é bloqueado: programa, destino, porta. Botões **Liberar** (abre o assistente já preenchido com a sugestão da 7.2; pede UAC, porque alterar exige administrador elevado) e **Não liberar** (continua bloqueado e o aviso daquele programa não se repete). [EM ABERTO: se "Não liberar" é lembrado para sempre ou só até reiniciar.]
 1. **Regras** — tabela agrupada por categoria (Sistema / Padrão / Catálogo / Usuário), com liga/desliga, editar, excluir (só `user`). Desligar regra de Sistema pede confirmação.
 2. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
 3. **Assistente de regra** — escolher programa (arquivo, serviço ou "qualquer"), direção, protocolo, portas, endereço remoto; mostrar avisos da seção 7.3.
-4. **Status** — serviço rodando, nº de filtros, botão de detecção de programas.
+4. **Status** — serviço rodando, nº de filtros.
 
 ---
 
@@ -281,11 +279,11 @@ Telas mínimas da fase 1:
 |---|---|---|
 | **M0** | Solução VS 2026 com os projetos `FwCommon`, `FwService`, `FwCli`, `FwUI`; vcpkg configurado | Compila em x64 Debug/Release |
 | **M1** | `fw test-run` com sessão dinâmica: provider, sublayer, nega-tudo nas 4 camadas + regras fixas no código (loopback, DHCP, ICMPv6, DNS, HTTP/HTTPS para qualquer programa) | Na VM: navegação funciona; `curl` para porta não liberada falha; ao encerrar, `netsh wfp show filters` não mostra filtros do provider |
-| **M2** | Modelo de regras + SQLite + tradução regra → filtros; regras com programa e serviço | Regras da tabela 7.1 carregadas do banco; HTTPS só funciona nos navegadores listados |
+| **M2** | Modelo de regras + SQLite + tradução regra → filtros; regras com programa e serviço | Regras da tabela 7.1 carregadas do banco; regra com programa só libera aquele programa |
 | **M3** | Eventos de rede: bloqueios gravados e exibidos em `fw test-run` e `fw events` | Bloqueio de um programa não liberado aparece com caminho, direção, protocolo e destino |
 | **M4** | `FwService` (serviço Windows) + named pipe + comandos da CLI | `fw list/enable/disable/allow` funcionam contra o serviço; alterações exigem admin elevado |
-| **M5** | Detecção de programas (`fw detect`) | Regras padrão preenchidas com os navegadores/clientes da VM |
-| **M6** | `FwUI` com as telas da seção 10 | Fluxo "bloqueio → Permitir → regra criada → conexão funciona" pela interface |
+| ~~M5~~ | ~~Detecção de programas (`fw detect`)~~ — **cancelada em 2026-12-18**: a liberação é sempre explícita (seção 2, princípio 5) | — |
+| **M6** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
 | **M7** | Persistência + filtro de boot + reconciliação ao iniciar + `fw panic` | Após reiniciar a VM, a proteção vale antes do login; `fw panic` restaura a rede |
 | **M8** | Avisos de caminho gravável, regras com caminho versionado, verificação de assinatura | Trocar o executável de uma regra com assinante faz a regra ser suspensa |
 
@@ -319,4 +317,5 @@ Telas mínimas da fase 1:
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
 - [ ] Retenção do log de eventos (dias / tamanho máximo). *Provisório: últimos 100.000 eventos.*
 - [ ] Idioma da interface (pt-BR apenas, ou multilíngue).
+- [ ] Aviso de bloqueio: "Não liberar" lembrado para sempre (lista de silenciados no banco) ou só na sessão.
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.

@@ -4,7 +4,7 @@
 // Diferença em relação à tabela 6.1: os campos program_kind / program_path / service_name / signer
 // ficam em `programs` (tabela rule_programs), porque uma regra pode ter vários programas
 // (ex.: HTTPS para vários navegadores). Uma regra para "qualquer programa" tem um único
-// Program{Any}. Uma regra com `programs` vazio não gera filtros (ex.: navegador não detectado).
+// Program{Any}. Uma regra com `programs` vazio não gera filtros (nunca vira "qualquer programa").
 
 #include <array>
 #include <cstdint>
@@ -60,7 +60,7 @@ struct IpNetwork {
 
 struct Rule {
     std::int64_t id = 0;       // 0 = ainda não gravada
-    std::wstring builtinKey;   // identificador estável das regras do produto (ex.: "https")
+    std::wstring builtinKey;   // identificador estável das regras do produto (ex.: "dns")
     std::wstring name;
     std::wstring description;
     Category category = Category::User;

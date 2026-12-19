@@ -62,7 +62,7 @@ std::wstring PipeName() {
 
 bool IsMutatingCommand(const std::string& cmd) {
     return cmd == "setRuleEnabled" || cmd == "addRule" || cmd == "updateRule" ||
-           cmd == "deleteRule" || cmd == "detectPrograms";
+           cmd == "deleteRule";
 }
 
 Json ToJson(const Rule& r) {

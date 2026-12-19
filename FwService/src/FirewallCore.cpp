@@ -200,9 +200,6 @@ fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool
         if (cmd == "listEvents") {
             return ListEvents(args);
         }
-        if (cmd == "detectPrograms") {
-            throw RequestError("invalid", "detectPrograms ainda não implementado (etapa M5)");
-        }
     } catch (const fw::DatabaseError& e) {
         Log(L"erro de banco em {}: {}", fw::FromUtf8(cmd), fw::FromUtf8(e.what()));
         throw RequestError("internal", std::string("erro no banco: ") + e.what());

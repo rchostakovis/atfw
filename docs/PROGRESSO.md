@@ -11,14 +11,17 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M2** — regras no SQLite, por programa e por serviço | ✅ aceita | `b7ec2fd` | [TESTE-M2.md](TESTE-M2.md) |
 | **M3** — registro de bloqueios (eventos de rede) | ✅ aceita | `c2ae4a0`, `2e88379` | [TESTE-M3.md](TESTE-M3.md) |
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
-| M5 — detecção de programas (`fw detect`) | ⬜ | | |
-| M6 — interface WPF | ⬜ | | |
+| ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
+| M6 — interface WPF + aviso de bloqueio | ⬜ **próxima** | | |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. M5 — detecção de programas (`fw detect`).
+1. M6 — interface WPF com o **aviso de bloqueio** (SPEC 10): "Liberar" / "Não liberar".
+2. Na próxima ida à VM, **apagar o banco antigo** (`C:\ProgramData\Firewall\firewall.db`, com o serviço
+   parado): ele ainda tem as regras HTTP/HTTPS/SSH/FTP/E-mail com o Edge. Um banco novo tem só as
+   12 regras atuais (6 de sistema ativas + 6 do catálogo).
 
 ## O que existe hoje
 
@@ -30,7 +33,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\Firewall\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (211 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (191 verificações).
 - **FwUI**: só a janela provisória (WPF, .NET 10).
 
 ## Decisões tomadas
@@ -39,8 +42,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 |---|---|---|
 | Interface | **WPF** | mais simples de distribuir que WinUI 3 (sem MSIX) |
 | Autorização do pipe | leitura para usuários autenticados; alteração só com **admin elevado** | malware como usuário comum não consegue se liberar (SPEC 8) |
-| Programas da regra | tabela `rule_programs` (vários por regra) em vez de campos na `rules` | HTTPS para vários navegadores; sugerido na SPEC 6.1 |
-| Regra sem programa detectado | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
+| Programas da regra | tabela `rule_programs` (vários por regra) em vez de campos na `rules` | um programa e seu atualizador, por exemplo; sugerido na SPEC 6.1 |
+| Regra sem programa | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
+| Liberação de programas | **sempre explícita** (2026-12-18): sem detecção automática; sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica; o usuário é avisado do bloqueio e decide | nada sai sem o usuário saber; M5 cancelada |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |
 | Serviço do Windows | `svchost.exe` + `ALE_USER_ID` com SID do serviço | validado na VM com Dnscache e Dhcp |
 | Alvo mínimo | **Windows 10 1809** (`NTDDI_WIN10_RS5`) | exigido por `FwpmNetEventSubscribe4` |

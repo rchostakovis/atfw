@@ -219,7 +219,7 @@ void TestTranslation() {
 
 void TestDefaultRules() {
     const auto rules = fw::DefaultRules();
-    CHECK(rules.size() == 17);
+    CHECK(rules.size() == 12);
     int enabled = 0;
     for (const auto& r : rules) {
         CHECK(r.builtin);
@@ -235,7 +235,7 @@ void TestDefaultRules() {
         }
         CHECK(ok);  // toda regra padrão é consistente
     }
-    CHECK(enabled == 10);
+    CHECK(enabled == 6);
 }
 
 void TestDatabase() {
@@ -244,8 +244,8 @@ void TestDatabase() {
         fw::Database db = fw::Database::Open(path);
         CHECK(db.WasCreated());
         CHECK(db.SchemaVersion() == fw::kSchemaVersion);
-        CHECK(db.LoadRules(false).size() == 17);
-        CHECK(db.LoadRules(true).size() == 10);
+        CHECK(db.LoadRules(false).size() == 12);
+        CHECK(db.LoadRules(true).size() == 6);
 
         fw::Rule r;
         r.name = L"Usuário — teste";
@@ -261,7 +261,7 @@ void TestDatabase() {
         CHECK(id > 0);
 
         const auto all = db.LoadRules(false);
-        CHECK(all.size() == 18);
+        CHECK(all.size() == 13);
         const fw::Rule& back = all.back();
         CHECK(back.id == id);
         CHECK(back.name == r.name);
@@ -280,7 +280,7 @@ void TestDatabase() {
         // Reabrir não recria nem duplica as regras padrão.
         fw::Database db = fw::Database::Open(path);
         CHECK(!db.WasCreated());
-        CHECK(db.LoadRules(false).size() == 18);
+        CHECK(db.LoadRules(false).size() == 13);
     }
 }
 
@@ -389,10 +389,10 @@ void TestCore() {
     using fw::Json;
 
     const Json status = core.Handle("status", Json::object(), false);
-    CHECK(status["rulesTotal"] == 17 && status["rulesEnabled"] == 10 && status["wfp"] == false);
+    CHECK(status["rulesTotal"] == 12 && status["rulesEnabled"] == 6 && status["wfp"] == false);
 
     // Leitura liberada; alteração exige administrador elevado.
-    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 17);
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 12);
     CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, false); }) ==
           "forbidden");
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, false); }) == "forbidden");
@@ -400,7 +400,7 @@ void TestCore() {
     // Ativar regra do catálogo.
     Json r = core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, true);
     CHECK(r["rule"]["enabled"] == true);
-    CHECK(core.Handle("listRules", Json::object(), false).size() == 11);
+    CHECK(core.Handle("listRules", Json::object(), false).size() == 7);
     CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 999}, {"enabled", true}}, true); }) ==
           "not_found");
     CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 11}}, true); }) == "invalid");
@@ -417,7 +417,7 @@ void TestCore() {
     rule.enabled = true;
     r = core.Handle("addRule", {{"rule", fw::ToJson(rule)}}, true);
     const std::int64_t id = r["rule"]["id"].get<std::int64_t>();
-    CHECK(id == 18);
+    CHECK(id == 13);
     CHECK(r["rule"]["category"] == "user" && r["rule"]["builtin"] == false);
     CHECK(r["warnings"].empty());
 
@@ -433,7 +433,7 @@ void TestCore() {
     fw::Rule bad = rule;
     bad.protocol = fw::Protocol::Icmp;
     CHECK(ErrorCode([&] { core.Handle("addRule", {{"rule", fw::ToJson(bad)}}, true); }) == "invalid");
-    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 19);
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 14);
 
     // Alterar.
     rule.id = id;
@@ -447,7 +447,7 @@ void TestCore() {
     CHECK(core.Handle("deleteRule", {{"id", id}}, true)["deleted"] == id);
     CHECK(core.Handle("deleteRule", {{"id", ghostId}}, true)["deleted"] == ghostId);
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", id}}, true); }) == "not_found");
-    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 17);
+    CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 12);
 
     CHECK(core.Handle("listEvents", {{"last", 10}}, false).empty());
     CHECK(ErrorCode([&] { core.Handle("listEvents", {{"last", -1}}, false); }) == "invalid");

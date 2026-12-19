@@ -86,7 +86,7 @@ void PrintRules(const std::vector<fw::Rule>& rules, bool all) {
                      r.enabled ? L"[x]" : L"[ ]", r.name.c_str(), DirectionText(r.direction),
                      fw::ToText(r.protocol), ports.c_str());
         if (r.programs.empty()) {
-            std::wprintf(L"        programas: (nenhum detectado; regra sem efeito)\n");
+            std::wprintf(L"        programas: (nenhum; regra sem efeito)\n");
         }
         for (const fw::Program& p : r.programs) {
             if (p.kind != fw::ProgramKind::Any) {
