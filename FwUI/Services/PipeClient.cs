@@ -75,7 +75,7 @@ public sealed class PipeClient : IDisposable
             _writer!.WriteLine(request.ToJsonString());
             _writer.Flush();
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             throw new ServiceException("unavailable", Loc.T("Err_ConnectionClosed"));
         }
@@ -135,11 +135,24 @@ public sealed class PipeClient : IDisposable
 
     public void Dispose()
     {
-        _reader?.Dispose();
-        _writer?.Dispose();
-        _pipe?.Dispose();
+        // Com o pipe quebrado (serviço parou), fechar o StreamWriter tenta descarregá-lo e lança
+        // IOException: fechar nunca pode falhar (a FwUI caía ao parar o serviço).
+        Quietly(_reader);
+        Quietly(_writer);
+        Quietly(_pipe);
         _reader = null;
         _writer = null;
         _pipe = null;
+    }
+
+    private static void Quietly(IDisposable? d)
+    {
+        try
+        {
+            d?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+        }
     }
 }

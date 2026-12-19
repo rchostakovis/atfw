@@ -64,6 +64,11 @@ public sealed class EventSubscription : IDisposable
             {
                 // serviço parado ou reiniciando: tenta de novo
             }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                // Nada nesta thread pode derrubar a FwUI: registra e tenta de novo.
+                System.Diagnostics.Debug.WriteLine("FwUI: erro na assinatura de bloqueios: " + ex);
+            }
             finally
             {
                 lock (_lock)
