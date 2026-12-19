@@ -3,7 +3,7 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development (milestone M4 — Windows service, named pipe and CLI).
+> **Status:** early development (milestone M5 — program detection, `fw detect`).
 > Filters are still *dynamic*: protection starts when the service starts and stops when it stops.
 
 ## What it does
@@ -79,6 +79,7 @@ fw list --all                  all rules
 fw allow C:\path\app.exe tcp 443
 fw enable "Ping (IPv4)"
 fw events --follow             watch blocked connections
+fw detect                      find installed browsers/SSH/FTP/e-mail clients, update default rules
 sc stop FwService              stop filtering
 FwService.exe uninstall        remove the service
 ```

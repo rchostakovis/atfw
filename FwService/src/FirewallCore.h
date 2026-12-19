@@ -75,6 +75,7 @@ private:
     fw::Json UpdateRule(const fw::Json& args);
     fw::Json DeleteRule(const fw::Json& args);
     fw::Json ListEvents(const fw::Json& args);
+    fw::Json DetectPrograms();
 
     // Muda o banco com `change` e reaplica os filtros; se a WFP falhar, desfaz a mudança.
     void ChangeAndApply(const std::function<void()>& change, const std::function<void()>& undo);

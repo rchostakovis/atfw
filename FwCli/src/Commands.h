@@ -19,6 +19,7 @@ int Enable(int argc, wchar_t* argv[], bool enabled);
 int Allow(int argc, wchar_t* argv[]);
 int Delete(int argc, wchar_t* argv[]);
 int Events(int argc, wchar_t* argv[]);
+int Detect(int argc, wchar_t* argv[]);
 int TestRun(int argc, wchar_t* argv[]);
 
 // --- Auxiliares ---
