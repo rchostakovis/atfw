@@ -139,3 +139,10 @@ fw.exe delete N
 - A saída dos passos 2, 4 e 7.
 - Qualquer passo com resultado diferente do esperado. Se algo falhar no serviço:
   `type C:\ProgramData\Firewall\service.log` (prompt A).
+
+## Resultado — 2026-12-19
+
+**M6a aceita.** VM Windows x64: todos os passos do roteiro passaram, com o resultado esperado
+(migração do banco antigo, banco novo sem nada liberado, `deny` sem administrador, bloqueios marcados
+`[negado]` no histórico e ao vivo, `undeny`, `allow` tirando o programa da lista, `allow` recusado sem
+administrador).

@@ -1,6 +1,6 @@
 # Progresso do projeto
 
-Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-18**.
+Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-19**.
 
 ## Situação das etapas (SPEC seção 11)
 
@@ -12,17 +12,14 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M3** — registro de bloqueios (eventos de rede) | ✅ aceita | `c2ae4a0`, `2e88379` | [TESTE-M3.md](TESTE-M3.md) |
 | **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
 | ~~M5~~ — detecção de programas | ❌ cancelada (2026-12-18) | `f572cca`, revertido | — |
-| **M6a** — programas negados (serviço + CLI) | 🟡 **implementada, falta testar na VM** | — | [TESTE-M6a.md](TESTE-M6a.md) |
-| M6b — interface WPF + aviso de bloqueio | ⬜ | | |
+| **M6a** — programas negados (serviço + CLI) | ✅ aceita | `9d41ffb` | [TESTE-M6a.md](TESTE-M6a.md) |
+| M6b — interface WPF + aviso de bloqueio | ⬜ **próxima** | | |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
 | M8 — caminhos graváveis/versionados, assinatura | ⬜ | | |
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M6a.md](TESTE-M6a.md) na VM (copiar `fw.exe` **e** `FwService.exe`).
-   O roteiro testa a migração do banco antigo e depois o apaga (o banco antigo ainda tem as regras
-   HTTP/HTTPS/SSH/FTP/E-mail; um banco novo tem só as 12 atuais).
-2. Registrar o resultado no fim do TESTE-M6a.md e seguir para a M6b (FwUI).
+1. M6b — FwUI (WPF): aviso de bloqueio com "Liberar" / "Não liberar" e as telas da SPEC 10.
 
 ## O que existe hoje
 
