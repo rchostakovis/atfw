@@ -1,6 +1,6 @@
 # Progresso do projeto
 
-Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-13**.
+Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-18**.
 
 ## Situação das etapas (SPEC seção 11)
 
@@ -10,7 +10,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M1** — `fw test-run`, nega-tudo + regras fixas | ✅ aceita | `b11b89d` | [TESTE-M1.md](TESTE-M1.md) |
 | **M2** — regras no SQLite, por programa e por serviço | ✅ aceita | `b7ec2fd` | [TESTE-M2.md](TESTE-M2.md) |
 | **M3** — registro de bloqueios (eventos de rede) | ✅ aceita | `c2ae4a0`, `2e88379` | [TESTE-M3.md](TESTE-M3.md) |
-| **M4** — serviço Windows + named pipe + CLI | 🟡 **implementada, falta testar na VM** | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
+| **M4** — serviço Windows + named pipe + CLI | ✅ aceita | `ad0905d` | [TESTE-M4.md](TESTE-M4.md) |
 | M5 — detecção de programas (`fw detect`) | ⬜ | | |
 | M6 — interface WPF | ⬜ | | |
 | M7 — persistência, filtro de boot, `fw panic` | ⬜ | | |
@@ -18,8 +18,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M4.md](TESTE-M4.md) na VM (copiar `fw.exe` **e** `FwService.exe`).
-2. Registrar o resultado no fim do TESTE-M4.md e seguir para a M5.
+1. M5 — detecção de programas (`fw detect`).
 
 ## O que existe hoje
 

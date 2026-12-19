@@ -109,3 +109,9 @@ Esperado: `Serviço FwService removido.` e `Serviço: não instalado`. A rede vo
 - Qualquer passo com resultado diferente do esperado.
 - Se algo falhar no serviço: o log em `C:\ProgramData\Firewall\service.log`
   (no prompt A: `type C:\ProgramData\Firewall\service.log`).
+
+## Resultado — 2026-12-18
+
+**M4 aceita.** VM Windows x64: todos os passos do roteiro passaram, com o resultado esperado
+(instalação do serviço, proteção ativa, leitura liberada e alteração recusada para usuário comum,
+alterações como administrador, regra do catálogo, bloqueios ao vivo, parada/reinício do serviço e remoção).
