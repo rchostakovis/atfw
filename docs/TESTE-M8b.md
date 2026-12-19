@@ -70,3 +70,18 @@ No **B**: `curl.exe -m 10 -I http://example.com:8080` → **sem** `Bad access`. 
 
 - A saída do `fw.exe status` na preparação e no passo 2.
 - Qualquer passo com resultado diferente do esperado.
+
+## Resultado — 2026-12-19: M8b aceita
+
+| Passo | Resultado |
+|---|---|
+| Preparação | `4 block (persistent) + 22 permit (while the service runs); 4 boot-time`; ícone da bandeja azul |
+| 1. Serviço rodando | DNS responde, Edge carrega |
+| 2. Serviço parado | `status`: `4 persistent, 4 boot-time: the network is BLOCKED`; DNS falha, Edge não carrega, ícone cinza |
+| 3. Serviço volta | DNS e Edge funcionam, ícone azul |
+| 4. Reinício sem o serviço | DNS falha |
+| 5. Serviço religado | DNS responde |
+| 6. `fw panic` | removeu só os 8 nega-tudo (nenhuma permissão restava); `curl` na 8080 deu timeout, sem `Bad access` |
+
+Observação: os nega-tudo ainda tinham o nome antigo em português (`atfw: nega tudo`), criados antes da tradução:
+a reconciliação mantém os de chave fixa sem conferir o nome. Recriados em inglês depois do panic.

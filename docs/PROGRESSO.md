@@ -17,13 +17,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | **M7a** — `fw panic` | ✅ aceita | `471e4f0` | [TESTE-M7a.md](TESTE-M7a.md) |
 | **M7b** — persistência, filtro de boot, reconciliação | ✅ aceita | `c85c55e` | [TESTE-M7b.md](TESTE-M7b.md) |
 | **M8** — hash do executável liberado | ✅ aceita | `344f329` | [TESTE-M8.md](TESTE-M8.md) |
-| **M8b** — permissões só com o serviço rodando | 🟡 **implementada, falta testar na VM** | — | [TESTE-M8b.md](TESTE-M8b.md) |
+| **M8b** — permissões só com o serviço rodando | ✅ aceita | `414de70` | [TESTE-M8b.md](TESTE-M8b.md) |
 
 ## Próximo passo
 
-1. Rodar o roteiro [TESTE-M8b.md](TESTE-M8b.md) na VM: permissões só com o serviço rodando (mudaram
-   `fw.exe`, `FwService.exe` e `FwUI.exe`).
-2. Depois: proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
+1. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
    ou uma das pendências.
 
 ## O que existe hoje
@@ -106,6 +104,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [x] **FwUI caía ao parar o serviço** (2026-12-19): fechar a conexão com o pipe quebrado lançava `IOException`
       na thread de bloqueios. Fechar a conexão agora não falha e a thread sobrevive a qualquer erro; conferido na VM
       (continua na bandeja e reconecta).
+- [ ] Reconciliação não confere o **nome** dos nega-tudo de chave fixa: os criados antes da tradução ficam
+      com o nome em português (`atfw: nega tudo`) até um `fw panic`. Sem efeito no funcionamento.
 - [ ] Avisos do `fw status` com horário em UTC: mostrar na hora local.
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
