@@ -265,11 +265,12 @@ Deve funcionar mesmo com o serviço parado ou corrompido (fala direto com a WFP)
 
 Telas mínimas da fase 1:
 
-0. **Aviso de bloqueio** — a FwUI roda na sessão do usuário (ícone na bandeja, inicia com o login), assina os bloqueios do serviço e mostra um aviso quando um programa sem regra é bloqueado: programa, destino, porta. Botões **Liberar** (abre o assistente já preenchido com a sugestão da 7.2; pede UAC, porque alterar exige administrador elevado) e **Não liberar** (continua bloqueado e o aviso daquele programa não se repete). [EM ABERTO: se "Não liberar" é lembrado para sempre ou só até reiniciar.]
-1. **Regras** — tabela agrupada por categoria (Sistema / Padrão / Catálogo / Usuário), com liga/desliga, editar, excluir (só `user`). Desligar regra de Sistema pede confirmação.
-2. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
-3. **Assistente de regra** — escolher programa (arquivo, serviço ou "qualquer"), direção, protocolo, portas, endereço remoto; mostrar avisos da seção 7.3.
-4. **Status** — serviço rodando, nº de filtros.
+0. **Aviso de bloqueio** — a FwUI roda na sessão do usuário (ícone na bandeja, inicia com o login), assina os bloqueios do serviço e mostra um aviso quando um programa sem regra é bloqueado: programa, destino, porta. Botões **Liberar** (abre o assistente já preenchido com a sugestão da 7.2; pede UAC, porque alterar exige administrador elevado) e **Não liberar** (continua bloqueado e o aviso daquele programa **nunca mais** aparece: a decisão fica gravada no banco, na lista de programas negados; não pede UAC, porque não libera nada).
+1. **Programas negados**: a lista dos que receberam "Não liberar", com a data da decisão e o último bloqueio. Botão **Liberar** abre o assistente (como no aviso; pede UAC) e tira o programa da lista.
+2. **Regras** — tabela agrupada por categoria (Sistema / Padrão / Catálogo / Usuário), com liga/desliga, editar, excluir (só `user`). Desligar regra de Sistema pede confirmação.
+3. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
+4. **Assistente de regra** — escolher programa (arquivo, serviço ou "qualquer"), direção, protocolo, portas, endereço remoto; mostrar avisos da seção 7.3.
+5. **Status** — serviço rodando, nº de filtros.
 
 ---
 
@@ -317,5 +318,5 @@ Telas mínimas da fase 1:
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
 - [ ] Retenção do log de eventos (dias / tamanho máximo). *Provisório: últimos 100.000 eventos.*
 - [ ] Idioma da interface (pt-BR apenas, ou multilíngue).
-- [ ] Aviso de bloqueio: "Não liberar" lembrado para sempre (lista de silenciados no banco) ou só na sessão.
+- [x] "Não liberar" → **para sempre** (lista de programas negados no banco); pela interface o usuário pode liberar depois.
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.

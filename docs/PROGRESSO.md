@@ -45,6 +45,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Programas da regra | tabela `rule_programs` (vários por regra) em vez de campos na `rules` | um programa e seu atualizador, por exemplo; sugerido na SPEC 6.1 |
 | Regra sem programa | **não gera filtro** (nunca vira "qualquer programa") | evitar liberar tudo por acidente |
 | Liberação de programas | **sempre explícita** (2026-12-18): sem detecção automática; sem regras HTTP/HTTPS/SSH/FTP/E-mail de fábrica; o usuário é avisado do bloqueio e decide | nada sai sem o usuário saber; M5 cancelada |
+| "Não liberar" no aviso | **para sempre** (lista de programas negados no banco); a interface lista os negados e permite liberar depois | decisão do usuário em 2026-12-18 |
 | Filtros | um filtro por programa e por camada | identificar a regra/programa no evento |
 | Serviço do Windows | `svchost.exe` + `ALE_USER_ID` com SID do serviço | validado na VM com Dnscache e Dhcp |
 | Alvo mínimo | **Windows 10 1809** (`NTDDI_WIN10_RS5`) | exigido por `FwpmNetEventSubscribe4` |
