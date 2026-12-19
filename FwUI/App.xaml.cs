@@ -26,6 +26,8 @@ public partial class App : Application
     private EventWaitHandle? _showEvent;
     private RegisteredWaitHandle? _showWait;
     private Forms.NotifyIcon? _tray;
+    private System.Drawing.Icon? _trayIconOn;
+    private System.Drawing.Icon? _trayIconOff;
     private MainWindow? _main;
     private Forms.ToolStripItem? _trayOpen;
     private Forms.ToolStripItem? _trayExit;
@@ -118,9 +120,11 @@ public partial class App : Application
         _trayOpen = menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => ShowMain());
         menu.Items.Add(new Forms.ToolStripSeparator());
         _trayExit = menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => ExitApp());
+        _trayIconOn = LoadTrayIcon("FwUI.Tray.ico");
+        _trayIconOff = LoadTrayIcon("FwUI.TrayOff.ico");
         _tray = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Shield,
+            Icon = _trayIconOff,
             Text = "Another Tiny Firewall",
             ContextMenuStrip = menu,
             Visible = true,
@@ -135,7 +139,16 @@ public partial class App : Application
         if (_tray is not null)
         {
             _tray.Text = Loc.T(connected ? "Tray_Active" : "Tray_NoService");
+            _tray.Icon = connected ? _trayIconOn : _trayIconOff;
         }
+    }
+
+    // Ícone embutido no tamanho pequeno do sistema (16 px a 100%, maior com DPI alto).
+    private static System.Drawing.Icon LoadTrayIcon(string name)
+    {
+        using var stream = typeof(App).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException("missing resource " + name);
+        return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
     }
 
     private void OnLanguageChanged()
@@ -182,6 +195,8 @@ public partial class App : Application
             _tray.Visible = false;
             _tray.Dispose();
         }
+        _trayIconOn?.Dispose();
+        _trayIconOff?.Dispose();
         _main?.Close();
         _instance?.Dispose();
         base.OnExit(e);

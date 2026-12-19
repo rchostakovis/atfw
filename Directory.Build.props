@@ -41,7 +41,17 @@
     </ClCompile>
   </ItemDefinitionGroup>
 
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">
+    <!-- Os .rc incluem fwcommon\VersionInfo.rc2 (versão e dados do produto). -->
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)FwCommon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+
   <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(Configuration)' == 'Debug'">
+    <ResourceCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
     <ClCompile>
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -66,6 +76,23 @@
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
   </ItemDefinitionGroup>
+
+  <!--
+    Versão e dados do produto para a FwUI (.NET), lidos de FwCommon\include\fwcommon\VersionInfo.h:
+    a mesma fonte dos executáveis C++.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <AtfwVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)FwCommon\include\fwcommon\VersionInfo.h'))</AtfwVersionText>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_VERSION_STR\s+")[^"]+'))</Version>
+    <Product>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_PRODUCT_NAME\s+")[^"]+'))</Product>
+    <Company>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_COMPANY\s+")[^"]+'))</Company>
+    <Copyright>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_COPYRIGHT\s+")[^"]+'))</Copyright>
+    <PackageProjectUrl>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_URL\s+")[^"]+'))</PackageProjectUrl>
+    <!-- Description vira o campo "Comments" do recurso de versão, como nos executáveis C++. -->
+    <Description>$(PackageProjectUrl)</Description>
+    <!-- Versão do produto igual à dos executáveis C++ (sem o "+hash do commit" que o SDK acrescenta). -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
 
   <Import Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(VcpkgPropsImported)' != 'true'"
           Project="$(VcpkgRoot)\scripts\buildsystems\msbuild\vcpkg.props" />

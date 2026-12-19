@@ -1,0 +1,7 @@
+// Recursos do FwService.exe: ícone (tools\icons\make-icons.ps1) e versão (fwcommon\VersionInfo.h).
+#define ATFW_FILE_DESCRIPTION "Another Tiny Firewall - service"
+#define ATFW_INTERNAL_NAME "FwService"
+#define ATFW_ORIGINAL_FILENAME "FwService.exe"
+#include "fwcommon/VersionInfo.rc2"
+
+1 ICON "..\\assets\\icons\\FwService.ico"

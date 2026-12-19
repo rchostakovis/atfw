@@ -1,0 +1,40 @@
+// Bloco VERSIONINFO comum aos executáveis C++. Antes do #include, o .rc define:
+//   ATFW_FILE_DESCRIPTION, ATFW_INTERNAL_NAME, ATFW_ORIGINAL_FILENAME
+#include <winver.h>
+#include "fwcommon/VersionInfo.h"
+
+#ifdef _DEBUG
+#define ATFW_FILE_FLAGS VS_FF_DEBUG
+#else
+#define ATFW_FILE_FLAGS 0x0L
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION ATFW_VERSION_MAJOR, ATFW_VERSION_MINOR, ATFW_VERSION_PATCH, ATFW_VERSION_BUILD
+ PRODUCTVERSION ATFW_VERSION_MAJOR, ATFW_VERSION_MINOR, ATFW_VERSION_PATCH, ATFW_VERSION_BUILD
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS ATFW_FILE_FLAGS
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"  // inglês (EUA), Unicode
+        BEGIN
+            VALUE "CompanyName", ATFW_COMPANY
+            VALUE "FileDescription", ATFW_FILE_DESCRIPTION
+            VALUE "FileVersion", ATFW_VERSION_STR
+            VALUE "InternalName", ATFW_INTERNAL_NAME
+            VALUE "LegalCopyright", ATFW_COPYRIGHT
+            VALUE "OriginalFilename", ATFW_ORIGINAL_FILENAME
+            VALUE "ProductName", ATFW_PRODUCT_NAME
+            VALUE "ProductVersion", ATFW_VERSION_STR
+            VALUE "Comments", ATFW_URL
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

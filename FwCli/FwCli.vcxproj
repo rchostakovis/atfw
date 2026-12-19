@@ -54,5 +54,8 @@
   <ItemGroup>
     <ClInclude Include="src\Commands.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="fw.rc" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
