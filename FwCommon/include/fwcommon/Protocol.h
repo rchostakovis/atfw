@@ -20,6 +20,13 @@ using Json = nlohmann::json;
 // \\.\pipe\FwService, ou o valor de ATFW_PIPE (apenas para desenvolvimento e testes).
 std::wstring PipeName();
 
+// Nome do serviço no gerenciador de serviços.
+inline constexpr const wchar_t* kFwServiceName = L"FwService";
+
+// ATFW_PIPE definido: pipe de teste (serviço em modo console), sem serviço por trás. Nesse caso os
+// clientes não conferem se o servidor do pipe é o serviço.
+bool PipeNameOverridden();
+
 // Tamanho máximo de uma linha (pedido ou resposta).
 inline constexpr size_t kMaxMessageBytes = 4 * 1024 * 1024;
 

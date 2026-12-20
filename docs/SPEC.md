@@ -236,6 +236,7 @@ Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho
 - Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a).
 - **Programas negados (M6a):** `denyProgram`/`undenyProgram` **não** exigem elevação (só mudam avisos). Cada bloqueio enviado traz `denied: true/false`. Criar ou ativar uma regra para um programa negado o tira da lista (`undenied` na resposta).
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
+- **O cliente confere o servidor** (2026-12-19): o serviço cria o pipe com `FILE_FLAG_FIRST_PIPE_INSTANCE`, mas com ele parado (ou no boot, antes dele) outro programa pode criar `\\.\pipe\FwService` primeiro. Por isso o `fw.exe` e a FwUI, ao conectar, comparam o processo do servidor (`GetNamedPipeServerProcessId`) com o do serviço segundo o gerenciador de serviços (`QueryServiceStatusEx`, que qualquer usuário pode consultar); diferentes = conexão recusada (código `untrusted`) sem enviar nada. Com `ATFW_PIPE` (pipe de teste, serviço em modo console) a conferência é pulada.
 
 ---
 

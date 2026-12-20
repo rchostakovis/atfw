@@ -8,6 +8,7 @@
 #include "fwcommon/Database.h"
 #include "fwcommon/DefaultRules.h"
 #include "fwcommon/NetEvents.h"
+#include "fwcommon/PipeClient.h"
 #include "fwcommon/ProgramCheck.h"
 #include "fwcommon/Protocol.h"
 #include "fwcommon/RuleText.h"
@@ -24,6 +25,7 @@
 #include <cstdio>
 #include <cwctype>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <stdexcept>
@@ -575,6 +577,57 @@ std::string ErrorCode(const std::function<void()>& f) {
     return "ok";
 }
 
+// Cria uma instância do pipe (sem atender): o cliente consegue abrir mesmo assim.
+HANDLE CreateTestPipe(const std::wstring& name, bool first) {
+    return CreateNamedPipeW(name.c_str(),
+                            PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
+                            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
+}
+
+void TestPipeServerCheck() {
+    SetEnvironmentVariableW(L"ATFW_PIPE", nullptr);
+    CHECK(!fw::PipeNameOverridden());
+    CHECK(fw::PipeName() == L"\\\\.\\pipe\\FwService");
+
+    // Impostor: este processo cria o pipe com o nome do serviço (que não está rodando aqui).
+    HANDLE fake = CreateTestPipe(fw::PipeName(), true);
+    if (fake == INVALID_HANDLE_VALUE) {
+        std::wprintf(L"  (pulado: o pipe do serviço já existe nesta máquina)\n");
+    } else {
+        std::string code;
+        std::string message;
+        try {
+            fw::PipeClient client;
+            client.Connect(1000);
+        } catch (const fw::ServiceError& e) {
+            code = e.Code();
+            message = e.what();
+        }
+        CHECK(code == "untrusted");
+        CHECK(message.find(std::to_string(GetCurrentProcessId())) != std::string::npos);
+        CloseHandle(fake);
+    }
+
+    // Pipe de teste (ATFW_PIPE): sem serviço por trás, não confere.
+    const std::wstring testPipe = std::format(L"\\\\.\\pipe\\atfw-test-{}", GetCurrentProcessId());
+    SetEnvironmentVariableW(L"ATFW_PIPE", testPipe.c_str());
+    CHECK(fw::PipeNameOverridden());
+    HANDLE test = CreateTestPipe(testPipe, true);
+    CHECK(test != INVALID_HANDLE_VALUE);
+    bool connected = false;
+    try {
+        fw::PipeClient client;
+        client.Connect(1000);
+        connected = true;
+    } catch (const fw::ServiceError&) {
+    }
+    CHECK(connected);
+    if (test != INVALID_HANDLE_VALUE) {
+        CloseHandle(test);
+    }
+    SetEnvironmentVariableW(L"ATFW_PIPE", nullptr);
+}
+
 void TestProtocolJson() {
     fw::Rule r;
     r.id = 7;
@@ -903,6 +956,7 @@ int wmain() {
         {L"programas negados", TestDenied},
         {L"bloqueios: auxiliares", TestEventHelpers},
         {L"protocolo JSON", TestProtocolJson},
+        {L"cliente: servidor do pipe é o serviço", TestPipeServerCheck},
         {L"núcleo do serviço (sem WFP)", TestCore},
         {L"executáveis: hash e conferência (M8)", TestProgramCheck},
     };

@@ -16,7 +16,8 @@ class ServiceError : public std::runtime_error {
 public:
     ServiceError(const std::string& message, std::string code)
         : std::runtime_error(message), code_(std::move(code)) {}
-    // "forbidden", "not_found", "invalid", "internal", "unavailable" (sem serviço) ou "io".
+    // "forbidden", "not_found", "invalid", "internal", "unavailable" (sem serviço), "untrusted"
+    // (o servidor do pipe não é o serviço) ou "io".
     [[nodiscard]] const std::string& Code() const noexcept { return code_; }
 
 private:
@@ -30,7 +31,9 @@ public:
     PipeClient(const PipeClient&) = delete;
     PipeClient& operator=(const PipeClient&) = delete;
 
-    // Conecta ao serviço. Lança ServiceError("unavailable") se o pipe não existir.
+    // Conecta ao serviço. Lança ServiceError("unavailable") se o pipe não existir e
+    // ServiceError("untrusted") se quem atende o pipe não for o processo do serviço FwService
+    // (outro programa criou o pipe antes dele). Com ATFW_PIPE (testes) não confere.
     void Connect(DWORD timeoutMs = 5000);
 
     // Envia um pedido e devolve "result". Lança ServiceError em erro.
@@ -41,6 +44,7 @@ public:
     std::optional<Json> ReadMessage();
 
 private:
+    void VerifyServer();
     void WriteLine(const std::string& line);
     std::optional<std::string> ReadLine();
 

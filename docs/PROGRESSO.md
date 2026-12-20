@@ -35,7 +35,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (377 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (384 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -113,7 +113,10 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       seguido de iniciar o serviço os recria em inglês.
 - [x] **Avisos com hora local** (2026-12-19): o serviço segue mandando UTC; o `fw status` e a FwUI trocam o horário
       do começo do aviso pela hora local (`LocalizeLeadingTime`). Conferido na VM com o `fw status`.
-- [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
+- [x] **Cliente confere o servidor do pipe** (2026-12-19): `fw.exe` e FwUI só aceitam o pipe se o processo do servidor
+      for o do serviço segundo o gerenciador de serviços; senão recusam (`untrusted`) sem enviar nada. Pulado com
+      `ATFW_PIPE` (testes). Teste automático com um pipe impostor. Conferido na VM: serviço verdadeiro aceito por
+      usuário comum (fw e FwUI); impostor em PowerShell recusado pelo `fw list`, sem receber nada.
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra
       `FwService.exe console --no-wfp` num pipe de teste (`ATFW_PIPE`).

@@ -7,6 +7,32 @@
 
 namespace fw {
 
+namespace {
+
+// Processo do serviço FwService segundo o gerenciador de serviços (0 se parado ou inacessível).
+// Qualquer usuário pode consultar o status; só um administrador muda o serviço.
+DWORD ServiceProcessId() {
+    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+    if (scm == nullptr) {
+        return 0;
+    }
+    DWORD pid = 0;
+    if (SC_HANDLE service = OpenServiceW(scm, kFwServiceName, SERVICE_QUERY_STATUS)) {
+        SERVICE_STATUS_PROCESS status{};
+        DWORD needed = 0;
+        if (QueryServiceStatusEx(service, SC_STATUS_PROCESS_INFO, reinterpret_cast<BYTE*>(&status),
+                                 sizeof(status), &needed) &&
+            status.dwCurrentState != SERVICE_STOPPED) {
+            pid = status.dwProcessId;
+        }
+        CloseServiceHandle(service);
+    }
+    CloseServiceHandle(scm);
+    return pid;
+}
+
+}  // namespace
+
 PipeClient::~PipeClient() {
     if (pipe_ != INVALID_HANDLE_VALUE) {
         CloseHandle(pipe_);
@@ -21,6 +47,7 @@ void PipeClient::Connect(DWORD timeoutMs) {
         pipe_ = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                             SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
         if (pipe_ != INVALID_HANDLE_VALUE) {
+            VerifyServer();
             return;
         }
         const DWORD err = GetLastError();
@@ -33,6 +60,33 @@ void PipeClient::Connect(DWORD timeoutMs) {
         }
         WaitNamedPipeW(name.c_str(), 500);
     }
+}
+
+void PipeClient::VerifyServer() {
+    if (PipeNameOverridden()) {
+        return;  // pipe de teste: não há serviço por trás
+    }
+    // Com o serviço parado (ou no boot, antes dele), outro programa pode criar o pipe com o nome
+    // do serviço. Só vale se quem atende é o processo que o gerenciador de serviços diz ser o
+    // FwService.
+    ULONG server = 0;
+    const bool known = GetNamedPipeServerProcessId(pipe_, &server) != 0;
+    const DWORD service = ServiceProcessId();
+    if (known && service != 0 && server == service) {
+        return;
+    }
+    CloseHandle(pipe_);
+    pipe_ = INVALID_HANDLE_VALUE;
+    throw ServiceError(
+        service == 0
+            ? std::format("the pipe is served by process {}, but the FwService service is not "
+                          "running: connection refused (another program may be impersonating "
+                          "the firewall)",
+                          server)
+            : std::format("the pipe is served by process {}, not by the FwService service "
+                          "(process {}): connection refused",
+                          server, service),
+        "untrusted");
 }
 
 void PipeClient::WriteLine(const std::string& line) {

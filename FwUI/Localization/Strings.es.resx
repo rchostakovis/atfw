@@ -140,6 +140,7 @@
   <data name="Apply_Failed" xml:space="preserve"><value>No se pudo guardar el cambio:&#10;&#10;{0}</value></data>
   <data name="Apply_Partial" xml:space="preserve"><value>({0} de {1} cambios ya se habían guardado.)</value></data>
   <data name="Err_ServiceNotRunning" xml:space="preserve"><value>El servicio del firewall (FwService) no está en ejecución.</value></data>
+  <data name="Err_UntrustedServer" xml:space="preserve"><value>El pipe lo atiende el proceso {0}, que no es el servicio del firewall: conexión rechazada (otro programa puede estar haciéndose pasar por el firewall).</value></data>
   <data name="Err_ConnectionClosed" xml:space="preserve"><value>El servicio cerró la conexión.</value></data>
   <data name="Err_Unknown" xml:space="preserve"><value>error desconocido en el servicio</value></data>
   <data name="Err_InvalidResponse" xml:space="preserve"><value>Respuesta no válida del servicio.</value></data>

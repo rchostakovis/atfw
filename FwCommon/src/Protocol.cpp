@@ -60,6 +60,12 @@ std::wstring PipeName() {
     return L"\\\\.\\pipe\\FwService";
 }
 
+bool PipeNameOverridden() {
+    wchar_t buffer[256] = {};
+    const DWORD n = GetEnvironmentVariableW(L"ATFW_PIPE", buffer, 256);
+    return n > 0 && n < 256;
+}
+
 bool IsMutatingCommand(const std::string& cmd) {
     return cmd == "setRuleEnabled" || cmd == "addRule" || cmd == "updateRule" ||
            cmd == "deleteRule";

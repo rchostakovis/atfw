@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -10,7 +11,7 @@ namespace FwUI.Services;
 /// <summary>Erro devolvido pelo serviço ({"ok": false, "code": ..., "error": ...}) ou de conexão.</summary>
 public sealed class ServiceException(string code, string message) : Exception(message)
 {
-    /// <summary>forbidden, not_found, invalid, internal ou unavailable.</summary>
+    /// <summary>forbidden, not_found, invalid, internal, unavailable ou untrusted (o servidor do pipe não é o serviço).</summary>
     public string Code { get; } = code;
 }
 
@@ -51,10 +52,115 @@ public sealed class PipeClient : IDisposable
             pipe.Dispose();
             throw new ServiceException("unavailable", Loc.T("Err_ServiceNotRunning"));
         }
+        try
+        {
+            VerifyServer(pipe);
+        }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
         _pipe = pipe;
         var utf8 = new UTF8Encoding(false);
         _reader = new StreamReader(pipe, utf8, false, 64 * 1024, leaveOpen: true);
         _writer = new StreamWriter(pipe, utf8, 64 * 1024, leaveOpen: true) { AutoFlush = false, NewLine = "\n" };
+    }
+
+    /// <summary>
+    /// Com o serviço parado (ou no boot, antes dele), outro programa pode criar o pipe com o nome do
+    /// serviço. Só vale se quem atende é o processo que o gerenciador de serviços diz ser o
+    /// FwService (igual a fw::PipeClient::VerifyServer no C++). Com ATFW_PIPE (testes) não confere.
+    /// </summary>
+    private static void VerifyServer(NamedPipeClientStream pipe)
+    {
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ATFW_PIPE")))
+        {
+            return;
+        }
+        var known = Native.GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server);
+        var service = ServiceProcessId();
+        if (known && service != 0 && server == service)
+        {
+            return;
+        }
+        throw new ServiceException("untrusted", Loc.T("Err_UntrustedServer", server));
+    }
+
+    /// <summary>Processo do serviço FwService segundo o gerenciador de serviços (0 se parado ou inacessível).</summary>
+    private static uint ServiceProcessId()
+    {
+        var scm = Native.OpenSCManagerW(null, null, Native.SC_MANAGER_CONNECT);
+        if (scm == IntPtr.Zero)
+        {
+            return 0;
+        }
+        try
+        {
+            var service = Native.OpenServiceW(scm, "FwService", Native.SERVICE_QUERY_STATUS);
+            if (service == IntPtr.Zero)
+            {
+                return 0;
+            }
+            try
+            {
+                var buffer = new byte[Marshal.SizeOf<Native.SERVICE_STATUS_PROCESS>()];
+                if (!Native.QueryServiceStatusEx(service, Native.SC_STATUS_PROCESS_INFO, buffer, buffer.Length, out _))
+                {
+                    return 0;
+                }
+                var status = MemoryMarshal.Read<Native.SERVICE_STATUS_PROCESS>(buffer);
+                return status.CurrentState == Native.SERVICE_STOPPED ? 0 : status.ProcessId;
+            }
+            finally
+            {
+                Native.CloseServiceHandle(service);
+            }
+        }
+        finally
+        {
+            Native.CloseServiceHandle(scm);
+        }
+    }
+
+    private static class Native
+    {
+        public const uint SC_MANAGER_CONNECT = 0x0001;
+        public const uint SERVICE_QUERY_STATUS = 0x0004;
+        public const int SC_STATUS_PROCESS_INFO = 0;
+        public const uint SERVICE_STOPPED = 1;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SERVICE_STATUS_PROCESS
+        {
+            public uint ServiceType;
+            public uint CurrentState;
+            public uint ControlsAccepted;
+            public uint Win32ExitCode;
+            public uint ServiceSpecificExitCode;
+            public uint CheckPoint;
+            public uint WaitHint;
+            public uint ProcessId;
+            public uint ServiceFlags;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint serverProcessId);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        public static extern IntPtr OpenSCManagerW(string? machineName, string? databaseName, uint access);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        public static extern IntPtr OpenServiceW(IntPtr scm, string serviceName, uint access);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool QueryServiceStatusEx(IntPtr service, int infoLevel, byte[] buffer, int size, out int needed);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CloseServiceHandle(IntPtr handle);
     }
 
     /// <summary>Envia um pedido e devolve "result". Lança ServiceException.</summary>
