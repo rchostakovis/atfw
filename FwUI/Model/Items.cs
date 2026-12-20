@@ -25,8 +25,9 @@ public sealed class RuleItem
         Raw = node.DeepClone().AsObject();
         Id = Json.Int(node, "id");
         BuiltinKey = Json.Str(node, "builtinKey");
-        Name = Json.Str(node, "name");
-        Description = Json.Str(node, "description");
+        // Regras de fábrica: nome e descrição no idioma da interface (só exibição; Raw guarda o original).
+        Name = ServiceText.RuleName(BuiltinKey, Json.Str(node, "name"));
+        Description = ServiceText.RuleDescription(BuiltinKey, Json.Str(node, "description"));
         Category = Json.Str(node, "category", "user");
         Direction = Json.Str(node, "direction", "out");
         Protocol = Json.Str(node, "protocol", "any");

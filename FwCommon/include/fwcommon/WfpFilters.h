@@ -2,6 +2,7 @@
 // Tradução regra → filtros WFP (SPEC 5.3 / 5.4) e aplicação no engine.
 
 #include "fwcommon/Rule.h"
+#include "fwcommon/Warning.h"
 
 #include <windows.h>
 
@@ -65,7 +66,13 @@ std::vector<FilterSpec> BuildBlockAllFilters(Lifetime lifetime = Lifetime::Sessi
 // regra for inconsistente (ex.: portas com protocolo que não é TCP/UDP). Programas que não podem
 // ser usados agora (executável ausente, serviço inexistente) são pulados com um aviso em
 // `warnings`; se nenhum sobrar, a regra não gera filtros.
+std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<Warning>& warnings);
+// O mesmo, com os avisos só em texto (inglês).
 std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstring>& warnings);
+
+// Aviso sobre uma regra: parâmetros rule, ruleKey (se for de fábrica) e id (se tiver), mais `extra`.
+Warning RuleWarning(std::string code, const Rule& rule, std::wstring text,
+                    std::vector<std::pair<std::string, std::wstring>> extra = {});
 
 const wchar_t* LayerName(Layer layer);
 std::wstring Describe(const FilterSpec& spec);

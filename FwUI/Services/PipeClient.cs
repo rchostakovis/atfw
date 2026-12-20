@@ -9,8 +9,11 @@ using FwUI.Localization;
 namespace FwUI.Services;
 
 /// <summary>Erro devolvido pelo serviço ({"ok": false, "code": ..., "error": ...}) ou de conexão.</summary>
-public sealed class ServiceException(string code, string message) : Exception(message)
+public sealed class ServiceException(string code, string message, string key = "") : Exception(message)
 {
+    /// <summary>Chave de tradução enviada pelo serviço (vazia se não houver).</summary>
+    public string Key { get; } = key;
+
     /// <summary>forbidden, not_found, invalid, internal, unavailable ou untrusted (o servidor do pipe não é o serviço).</summary>
     public string Code { get; } = code;
 }
@@ -191,8 +194,10 @@ public sealed class PipeClient : IDisposable
         {
             return response["result"];
         }
-        throw new ServiceException(Json.Str(response, "code", "internal"),
-                                   Json.Str(response, "error", Loc.T("Err_Unknown")));
+        var code = Json.Str(response, "code", "internal");
+        var key = Json.Str(response, "key");
+        var english = Json.Str(response, "error", Loc.T("Err_Unknown"));
+        throw new ServiceException(code, ServiceText.Error(code, key, response["args"] as JsonObject, english), key);
     }
 
     /// <summary>Próxima linha do serviço como objeto JSON; null se a conexão fechou.</summary>

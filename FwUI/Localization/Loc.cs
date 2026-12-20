@@ -59,6 +59,9 @@ public sealed class Loc : INotifyPropertyChanged
     public static string T(string key, params object?[] args) =>
         string.Format(Instance._culture, Instance.Get(key), args);
 
+    /// <summary>Texto da chave, ou null se não houver (textos opcionais, como os que vêm do serviço).</summary>
+    public static string? TryT(string key) => Resources.GetString(key, Instance._culture);
+
     private string Get(string key)
     {
         var text = Resources.GetString(key, _culture);

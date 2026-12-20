@@ -144,4 +144,43 @@
   <data name="Err_ConnectionClosed" xml:space="preserve"><value>El servicio cerró la conexión.</value></data>
   <data name="Err_Unknown" xml:space="preserve"><value>error desconocido en el servicio</value></data>
   <data name="Err_InvalidResponse" xml:space="preserve"><value>Respuesta no válida del servicio.</value></data>
+  <!-- Textos do serviço (ServiceText.cs): regras de fábrica pela builtinKey, avisos e erros por código. -->
+  <data name="Rule_loopback_Name" xml:space="preserve"><value>Loopback</value></data>
+  <data name="Rule_loopback_Desc" xml:space="preserve"><value>Tráfico local en este equipo (127.0.0.1, ::1).</value></data>
+  <data name="Rule_dhcp-out_Name" xml:space="preserve"><value>DHCP (salida)</value></data>
+  <data name="Rule_dhcp-out_Desc" xml:space="preserve"><value>Solicitudes de dirección IPv4 al servidor DHCP.</value></data>
+  <data name="Rule_dhcp-in_Name" xml:space="preserve"><value>DHCP (entrada)</value></data>
+  <data name="Rule_dhcp-in_Desc" xml:space="preserve"><value>Respuestas del servidor DHCP (los broadcasts pueden no coincidir con el flujo de salida).</value></data>
+  <data name="Rule_dhcpv6_Name" xml:space="preserve"><value>DHCPv6</value></data>
+  <data name="Rule_dhcpv6_Desc" xml:space="preserve"><value>Configuración de dirección IPv6 mediante DHCPv6.</value></data>
+  <data name="Rule_icmpv6_Name" xml:space="preserve"><value>ICMPv6 esencial</value></data>
+  <data name="Rule_icmpv6_Desc" xml:space="preserve"><value>Errores (1–4) y descubrimiento de vecinos (133–137); IPv6 no funciona sin ellos.</value></data>
+  <data name="Rule_dns_Name" xml:space="preserve"><value>DNS</value></data>
+  <data name="Rule_dns_Desc" xml:space="preserve"><value>Resolución de nombres por el cliente DNS de Windows.</value></data>
+  <data name="Rule_ntp_Name" xml:space="preserve"><value>NTP (hora)</value></data>
+  <data name="Rule_ntp_Desc" xml:space="preserve"><value>Sincronización del reloj por el servicio Hora de Windows.</value></data>
+  <data name="Rule_ping-v4_Name" xml:space="preserve"><value>Ping (IPv4)</value></data>
+  <data name="Rule_ping-v4_Desc" xml:space="preserve"><value>Envía solicitudes de eco ICMP.</value></data>
+  <data name="Rule_ping-v6_Name" xml:space="preserve"><value>Ping (IPv6)</value></data>
+  <data name="Rule_ping-v6_Desc" xml:space="preserve"><value>Envía solicitudes de eco ICMPv6.</value></data>
+  <data name="Rule_rdp-in_Name" xml:space="preserve"><value>Escritorio remoto</value></data>
+  <data name="Rule_rdp-in_Desc" xml:space="preserve"><value>Acepta conexiones RDP a este equipo.</value></data>
+  <data name="Rule_sshd-in_Name" xml:space="preserve"><value>Servidor SSH</value></data>
+  <data name="Rule_sshd-in_Desc" xml:space="preserve"><value>Acepta conexiones SSH a este equipo (OpenSSH Server).</value></data>
+  <data name="Rule_smb-in_Name" xml:space="preserve"><value>Uso compartido de archivos (SMB)</value></data>
+  <data name="Rule_smb-in_Desc" xml:space="preserve"><value>Acepta el acceso a carpetas compartidas.</value></data>
+  <data name="SvcW_rule_invalid" xml:space="preserve"><value>La regla {id} "{rule}" no es válida y se ignoró: {reason}</value></data>
+  <data name="SvcW_program_not_found" xml:space="preserve"><value>Regla "{rule}": programa no encontrado, ignorado: {path}</value></data>
+  <data name="SvcW_service_not_found" xml:space="preserve"><value>Regla "{rule}": servicio no encontrado, ignorado: {service}</value></data>
+  <data name="SvcW_no_usable_program" xml:space="preserve"><value>Regla "{rule}": ningún programa utilizable, así que la regla no permite nada.</value></data>
+  <data name="SvcW_boot_filters_failed" xml:space="preserve"><value>No se crearon los filtros de arranque; la protección empieza cuando se inicia el servicio BFE: {detail}</value></data>
+  <data name="SvcW_exe_changed_removed" xml:space="preserve"><value>Regla {id} "{rule}": el ejecutable cambió y se quitó de la regla: {path}</value></data>
+  <data name="SvcW_exe_changed_deleted" xml:space="preserve"><value>Regla {id} "{rule}" eliminada: el ejecutable cambió: {path}</value></data>
+  <data name="SvcW_exe_changed_disabled" xml:space="preserve"><value>Regla de fábrica {id} "{rule}" desactivada: el ejecutable cambió: {path}</value></data>
+  <data name="SvcE_forbidden" xml:space="preserve"><value>Los cambios requieren un administrador con elevación (UAC).</value></data>
+  <data name="SvcE_program_unreadable" xml:space="preserve"><value>Programa no encontrado o ilegible: {path}</value></data>
+  <data name="SvcE_rule_not_found" xml:space="preserve"><value>La regla {id} no existe.</value></data>
+  <data name="SvcE_builtin_no_delete" xml:space="preserve"><value>"{rule}" viene con el producto: solo se puede desactivar, no eliminar.</value></data>
+  <data name="SvcCode_internal" xml:space="preserve"><value>Error interno en el servicio del firewall: {0}</value></data>
+  <data name="SvcCode_invalid" xml:space="preserve"><value>El servicio del firewall rechazó la solicitud: {0}</value></data>
 </root>

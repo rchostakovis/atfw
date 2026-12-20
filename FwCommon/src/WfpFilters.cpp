@@ -141,7 +141,7 @@ std::wstring FileNameOf(const std::wstring& path) {
 // Condições de um programa e o rótulo usado no nome do filtro. Retorna false (com aviso)
 // se o programa não puder ser usado agora.
 bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Condition>& out,
-                       std::wstring& label, std::vector<std::wstring>& warnings) {
+                       std::wstring& label, std::vector<Warning>& warnings) {
     switch (program.kind) {
         case ProgramKind::Any:
             label.clear();
@@ -150,8 +150,10 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
         case ProgramKind::Path: {
             const std::wstring path = ExpandEnv(program.path);
             if (!FileExists(path)) {
-                warnings.push_back(std::format(L"rule \"{}\": program not found, ignored: {}",
-                                               rule.name, path));
+                warnings.push_back(RuleWarning(
+                    "program_not_found", rule,
+                    std::format(L"rule \"{}\": program not found, ignored: {}", rule.name, path),
+                    {{"path", path}}));
                 return false;
             }
             out.push_back({.field = Condition::Field::AppId, .text = path});
@@ -162,8 +164,11 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
         case ProgramKind::Service: {
             const auto sid = ServiceSid(program.serviceName);
             if (!sid) {
-                warnings.push_back(std::format(L"rule \"{}\": service not found, ignored: {}",
-                                               rule.name, program.serviceName));
+                warnings.push_back(RuleWarning(
+                    "service_not_found", rule,
+                    std::format(L"rule \"{}\": service not found, ignored: {}", rule.name,
+                                program.serviceName),
+                    {{"service", program.serviceName}}));
                 return false;
             }
             out.push_back({.field = Condition::Field::AppId,
@@ -210,7 +215,31 @@ std::vector<FilterSpec> BuildBlockAllFilters(Lifetime lifetime) {
     return specs;
 }
 
+Warning RuleWarning(std::string code, const Rule& rule, std::wstring text,
+                    std::vector<std::pair<std::string, std::wstring>> extra) {
+    Warning w{std::move(code), {{"rule", rule.name}}, std::move(text)};
+    if (!rule.builtinKey.empty()) {
+        w.args.emplace_back("ruleKey", rule.builtinKey);
+    }
+    if (rule.id > 0) {
+        w.args.emplace_back("id", std::to_wstring(rule.id));
+    }
+    for (auto& arg : extra) {
+        w.args.push_back(std::move(arg));
+    }
+    return w;
+}
+
 std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstring>& warnings) {
+    std::vector<Warning> items;
+    std::vector<FilterSpec> specs = BuildRuleFilters(rule, items);
+    for (Warning& w : items) {
+        warnings.push_back(std::move(w.text));
+    }
+    return specs;
+}
+
+std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<Warning>& warnings) {
     if ((!rule.remotePorts.empty() || !rule.localPorts.empty()) && !HasPorts(rule.protocol)) {
         throw std::invalid_argument("ports require protocol TCP and/or UDP");
     }
@@ -226,8 +255,9 @@ std::vector<FilterSpec> BuildRuleFilters(const Rule& rule, std::vector<std::wstr
         }
     }
     if (programs.empty()) {
-        warnings.push_back(std::format(
-            L"rule \"{}\": no usable program; the rule creates no filters", rule.name));
+        warnings.push_back(RuleWarning(
+            "no_usable_program", rule,
+            std::format(L"rule \"{}\": no usable program; the rule creates no filters", rule.name)));
         return {};
     }
 

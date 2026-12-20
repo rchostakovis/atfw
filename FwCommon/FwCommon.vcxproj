@@ -60,6 +60,8 @@
     <ClInclude Include="include\fwcommon\Security.h" />
     <ClInclude Include="include\fwcommon\Text.h" />
     <ClInclude Include="include\fwcommon\Version.h" />
+    <ClInclude Include="include\fwcommon\VersionInfo.h" />
+    <ClInclude Include="include\fwcommon\Warning.h" />
     <ClInclude Include="include\fwcommon\WfpCleanup.h" />
     <ClInclude Include="include\fwcommon\WfpEngine.h" />
     <ClInclude Include="include\fwcommon\WfpError.h" />

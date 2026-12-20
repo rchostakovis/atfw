@@ -196,6 +196,10 @@ void PipeServer::Serve(HANDLE pipe, Connection* connection) {
             response = {{"id", id}, {"ok", true}, {"result", result}};
         } catch (const RequestError& e) {
             response = {{"id", id}, {"ok", false}, {"code", e.Code()}, {"error", e.what()}};
+            if (!e.Key().empty()) {
+                response["key"] = e.Key();  // para o cliente traduzir (FwUI)
+                response["args"] = e.Args();
+            }
             if (e.Code() == "forbidden") {
                 Log(L"request {} refused: client is not an elevated administrator", fw::FromUtf8(cmd));
             }

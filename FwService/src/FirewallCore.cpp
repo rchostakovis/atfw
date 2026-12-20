@@ -40,11 +40,27 @@ fw::Json Strings(const std::vector<std::wstring>& items) {
     return out;
 }
 
-std::vector<std::wstring> AllWarnings(const std::vector<std::wstring>& a,
-                                      const std::vector<std::wstring>& b) {
-    std::vector<std::wstring> out = b;  // liberações retiradas primeiro: são as mais graves
+std::vector<fw::Warning> AllWarnings(const std::vector<fw::Warning>& a,
+                                     const std::vector<fw::Warning>& b) {
+    std::vector<fw::Warning> out = b;  // liberações retiradas primeiro: são as mais graves
     out.insert(out.end(), a.begin(), a.end());
     return out;
+}
+
+// "warnings": textos em inglês (fw.exe); "warningItems": código + parâmetros (FwUI traduz).
+void PutWarnings(fw::Json& out, const std::vector<fw::Warning>& warnings) {
+    fw::Json texts = fw::Json::array();
+    fw::Json items = fw::Json::array();
+    for (const fw::Warning& w : warnings) {
+        texts.push_back(U8(w.text));
+        fw::Json args = fw::Json::object();
+        for (const auto& [name, value] : w.args) {
+            args[name] = U8(value);
+        }
+        items.push_back({{"code", w.code}, {"args", args}, {"text", U8(w.text)}});
+    }
+    out["warnings"] = std::move(texts);
+    out["warningItems"] = std::move(items);
 }
 
 std::wstring NowIso() {
@@ -140,7 +156,7 @@ void FirewallCore::Stop() noexcept {
     monitoring_ = false;
     blockFilters_.clear();
     bootFilters_ = 0;
-    bootWarning_.clear();
+    bootWarning_.reset();
     applied_ = {};
     denied_.clear();
     db_.reset();
@@ -160,8 +176,11 @@ void FirewallCore::ApplyLocked() {
             }
         } catch (const std::invalid_argument& e) {
             // Uma regra inválida no banco não derruba as demais.
-            next.warnings.push_back(std::format(L"rule {} \"{}\" is invalid, ignored: {}", rule.id,
-                                                rule.name, fw::FromUtf8(e.what())));
+            const std::wstring reason = fw::FromUtf8(e.what());
+            next.warnings.push_back(fw::RuleWarning(
+                "rule_invalid", rule,
+                std::format(L"rule {} \"{}\" is invalid, ignored: {}", rule.id, rule.name, reason),
+                {{"reason", reason}}));
         }
     }
 
@@ -236,7 +255,7 @@ void FirewallCore::ApplyLocked() {
 
         // Boot: transação separada, para uma recusa da WFP não desfazer o resto (SPEC 5.5).
         size_t bootAdded = 0;
-        std::wstring bootWarning;
+        std::optional<fw::Warning> bootWarning;
         if (!bootToAdd.empty()) {
             try {
                 fw::WfpTransaction txn(engine_.Get());
@@ -247,14 +266,17 @@ void FirewallCore::ApplyLocked() {
                 bootAdded = bootToAdd.size();
                 Log(L"boot-time block-all: {} filters created", bootAdded);
             } catch (const fw::WfpError& e) {
-                bootWarning = L"boot-time filters not created (protection starts when BFE starts): " +
-                              e.Describe();
+                bootWarning = fw::Warning{
+                    "boot_filters_failed",
+                    {{"detail", e.Describe()}},
+                    L"boot-time filters not created (protection starts when BFE starts): " +
+                        e.Describe()};
             }
         }
         bootFilters_ = bootKept + bootAdded;
         bootWarning_ = std::move(bootWarning);  // vai para os avisos (log e status)
-        if (!bootWarning_.empty()) {
-            next.warnings.push_back(bootWarning_);
+        if (bootWarning_) {
+            next.warnings.push_back(*bootWarning_);
         }
     }
 
@@ -262,7 +284,7 @@ void FirewallCore::ApplyLocked() {
     Log(L"rules applied: {} enabled, {} PERMIT filters", applied_.activeRules,
         engine_.IsOpen() ? applied_.permitIds.size() : 0);
     for (const auto& w : applied_.warnings) {
-        Log(L"warning: {}", w);
+        Log(L"warning: {}", w.text);
     }
 }
 
@@ -301,7 +323,8 @@ void FirewallCore::Unsubscribe(int token) {
 fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool elevatedAdmin) {
     if (fw::IsMutatingCommand(cmd) && !elevatedAdmin) {
         throw RequestError("forbidden",
-                           "changes require an administrator with an elevated prompt (UAC)");
+                           "changes require an administrator with an elevated prompt (UAC)",
+                           "forbidden");
     }
     try {
         if (cmd == "status") {
@@ -353,7 +376,7 @@ fw::Json FirewallCore::Status() {
     for (const auto& r : all) {
         enabled += r.enabled;
     }
-    return {
+    fw::Json out = {
         {"version", U8(fw::kProductVersion)},
         {"startedAt", U8(startedAt_)},
         {"wfp", engine_.IsOpen()},
@@ -364,8 +387,9 @@ fw::Json FirewallCore::Status() {
         {"bootFilters", bootFilters_},
         {"permitFilters", applied_.permitIds.size()},
         {"events", db_->CountEvents()},
-        {"warnings", Strings(AllWarnings(applied_.warnings, programWarnings_))},
     };
+    PutWarnings(out, AllWarnings(applied_.warnings, programWarnings_));
+    return out;
 }
 
 fw::Json FirewallCore::ListRules(const fw::Json& args) {
@@ -381,7 +405,8 @@ fw::Json FirewallCore::ListRules(const fw::Json& args) {
 fw::Rule FirewallCore::RequireRule(std::int64_t id) {
     auto rule = db_->GetRule(id);
     if (!rule) {
-        throw RequestError("not_found", std::format("rule {} does not exist", id));
+        throw RequestError("not_found", std::format("rule {} does not exist", id), "rule_not_found",
+                           {{"id", id}});
     }
     return *rule;
 }
@@ -402,8 +427,8 @@ void FirewallCore::ChangeAndApply(const std::function<void()>& change,
     }
 }
 
-std::vector<std::wstring> FirewallCore::Validate(const fw::Rule& rule) {
-    std::vector<std::wstring> warnings;
+std::vector<fw::Warning> FirewallCore::Validate(const fw::Rule& rule) {
+    std::vector<fw::Warning> warnings;
     fw::BuildRuleFilters(rule, warnings);  // lança std::invalid_argument se inconsistente
     return warnings;
 }
@@ -418,7 +443,7 @@ fw::Json FirewallCore::SetRuleEnabled(const fw::Json& args) {
 
     std::lock_guard lock(mutex_);
     const fw::Rule before = RequireRule(id);
-    std::vector<std::wstring> warnings;
+    std::vector<fw::Warning> warnings;
     if (enabled) {
         warnings = Validate(before);
     }
@@ -442,9 +467,9 @@ fw::Json FirewallCore::SetRuleEnabled(const fw::Json& args) {
     Log(L"rule {} \"{}\" {}", id, before.name, enabled ? L"enabled" : L"disabled");
     const fw::Rule after = RequireRule(id);
     const auto undenied = enabled ? UndenyRulePrograms(after) : std::vector<std::wstring>{};
-    return {{"rule", fw::ToJson(after)},
-            {"warnings", Strings(warnings)},
-            {"undenied", Strings(undenied)}};
+    fw::Json out = {{"rule", fw::ToJson(after)}, {"undenied", Strings(undenied)}};
+    PutWarnings(out, warnings);
+    return out;
 }
 
 fw::Json FirewallCore::AddRule(const fw::Json& args) {
@@ -455,15 +480,15 @@ fw::Json FirewallCore::AddRule(const fw::Json& args) {
     rule.category = fw::Category::User;
 
     std::lock_guard lock(mutex_);
-    const std::vector<std::wstring> warnings = Validate(rule);
+    const std::vector<fw::Warning> warnings = Validate(rule);
     HashRulePrograms(rule, nullptr);
     std::int64_t id = 0;
     ChangeAndApply([&] { id = db_->InsertRule(rule); }, [&] { db_->DeleteRule(id); });
     Log(L"rule {} \"{}\" created", id, rule.name);
     const fw::Rule after = RequireRule(id);
-    return {{"rule", fw::ToJson(after)},
-            {"warnings", Strings(warnings)},
-            {"undenied", Strings(UndenyRulePrograms(after))}};
+    fw::Json out = {{"rule", fw::ToJson(after)}, {"undenied", Strings(UndenyRulePrograms(after))}};
+    PutWarnings(out, warnings);
+    return out;
 }
 
 fw::Json FirewallCore::UpdateRule(const fw::Json& args) {
@@ -474,14 +499,14 @@ fw::Json FirewallCore::UpdateRule(const fw::Json& args) {
 
     std::lock_guard lock(mutex_);
     const fw::Rule before = RequireRule(rule.id);
-    const std::vector<std::wstring> warnings = Validate(rule);
+    const std::vector<fw::Warning> warnings = Validate(rule);
     HashRulePrograms(rule, &before);
     ChangeAndApply([&] { db_->UpdateRule(rule); }, [&] { db_->UpdateRule(before); });
     Log(L"rule {} \"{}\" changed", rule.id, rule.name);
     const fw::Rule after = RequireRule(rule.id);
-    return {{"rule", fw::ToJson(after)},
-            {"warnings", Strings(warnings)},
-            {"undenied", Strings(UndenyRulePrograms(after))}};
+    fw::Json out = {{"rule", fw::ToJson(after)}, {"undenied", Strings(UndenyRulePrograms(after))}};
+    PutWarnings(out, warnings);
+    return out;
 }
 
 fw::Json FirewallCore::DeleteRule(const fw::Json& args) {
@@ -492,7 +517,9 @@ fw::Json FirewallCore::DeleteRule(const fw::Json& args) {
         throw RequestError("invalid",
                            U8(std::format(L"rule \"{}\" ships with the product: it can only be "
                                           L"disabled, not deleted",
-                                          before.name)));
+                                          before.name)),
+                           "builtin_no_delete",
+                           {{"rule", U8(before.name)}, {"ruleKey", U8(before.builtinKey)}});
     }
     ChangeAndApply([&] { db_->DeleteRule(id); }, [&] { db_->InsertRule(before); });
     Log(L"rule {} \"{}\" deleted", id, before.name);
@@ -553,8 +580,10 @@ void FirewallCore::HashRulePrograms(fw::Rule& rule, const fw::Rule* before) {
         }
         const auto hash = CurrentHashLocked(p.path);
         if (!hash) {
-            throw std::invalid_argument(
-                U8(std::format(L"program not found or unreadable: {}", fw::ExpandEnv(p.path))));
+            const std::wstring expanded = fw::ExpandEnv(p.path);
+            throw RequestError("invalid",
+                               U8(std::format(L"program not found or unreadable: {}", expanded)),
+                               "program_unreadable", {{"path", U8(expanded)}});
         }
         p.sha256 = *hash;
     }
@@ -580,11 +609,19 @@ bool FirewallCore::CheckProgramsLocked() {
         return false;
     }
 
+    std::unordered_map<std::int64_t, std::wstring> builtinKeys;
+    for (const fw::Rule& r : rules) {
+        if (!r.builtinKey.empty()) {
+            builtinKeys.emplace(r.id, r.builtinKey);
+        }
+    }
+
     bool changed = false;
     db_->InTransaction([&] {
         for (const fw::ProgramFix& f : fixes) {
             const std::wstring path = fw::ExpandEnv(f.path);
             std::wstring warning;
+            std::string code;
             switch (f.action) {
                 case fw::ProgramFix::Action::RecordHash:
                     db_->SetProgramHash(f.ruleId, f.path, f.hash);
@@ -592,17 +629,20 @@ bool FirewallCore::CheckProgramsLocked() {
                     break;
                 case fw::ProgramFix::Action::RemoveProgram:
                     db_->RemoveProgram(f.ruleId, f.path);
+                    code = "exe_changed_removed";
                     warning = std::format(L"rule {} \"{}\": executable changed, program removed "
                                           L"from the rule: {}",
                                           f.ruleId, f.ruleName, path);
                     break;
                 case fw::ProgramFix::Action::DeleteRule:
                     db_->DeleteRule(f.ruleId);
+                    code = "exe_changed_deleted";
                     warning = std::format(L"rule {} \"{}\" deleted: executable changed: {}",
                                           f.ruleId, f.ruleName, path);
                     break;
                 case fw::ProgramFix::Action::DisableRule:
                     db_->SetRuleEnabled(f.ruleId, false);
+                    code = "exe_changed_disabled";
                     warning = std::format(L"built-in rule {} \"{}\" disabled: executable changed: {}",
                                           f.ruleId, f.ruleName, path);
                     break;
@@ -610,7 +650,17 @@ bool FirewallCore::CheckProgramsLocked() {
             if (!warning.empty()) {
                 changed = true;
                 Log(L"{}", warning);
-                programWarnings_.push_back(std::format(L"{} {}", NowIso(), warning));
+                const std::wstring now = NowIso();
+                fw::Warning item{code,
+                                 {{"time", now},
+                                  {"id", std::to_wstring(f.ruleId)},
+                                  {"rule", f.ruleName},
+                                  {"path", path}},
+                                 std::format(L"{} {}", now, warning)};
+                if (const auto key = builtinKeys.find(f.ruleId); key != builtinKeys.end()) {
+                    item.args.emplace_back("ruleKey", key->second);
+                }
+                programWarnings_.push_back(std::move(item));
                 if (programWarnings_.size() > 20) {
                     programWarnings_.erase(programWarnings_.begin());
                 }

@@ -328,6 +328,29 @@ void TestDefaultRules() {
     }
     CHECK(enabled == 6);
 
+    // Aviso com código: programa ausente numa regra de fábrica leva a chave da regra.
+    {
+        fw::Rule sshd;
+        for (const auto& r : rules) {
+            if (r.builtinKey == L"sshd-in") sshd = r;
+        }
+        sshd.programs = {fw::Program::FromPath(L"C:\\nao\\existe\\sshd.exe")};
+        std::vector<fw::Warning> items;
+        CHECK(fw::BuildRuleFilters(sshd, items).empty());
+        CHECK(items.size() == 2);  // programa ausente + nenhum programa usável
+        if (items.size() == 2) {
+            CHECK(items[0].code == "program_not_found" && items[1].code == "no_usable_program");
+            const auto has = [&](const std::string& name, const std::wstring& value) {
+                return std::ranges::any_of(items[0].args, [&](const auto& a) {
+                    return a.first == name && a.second == value;
+                });
+            };
+            CHECK(has("ruleKey", L"sshd-in"));
+            CHECK(has("path", L"C:\\nao\\existe\\sshd.exe"));
+            CHECK(items[0].text.find(L"program not found") != std::wstring::npos);
+        }
+    }
+
     // DHCP só na sua família de IP.
     for (const auto& r : rules) {
         if (r.builtinKey != L"dhcp-out" && r.builtinKey != L"dhcp-in" && r.builtinKey != L"dhcpv6") {
@@ -577,6 +600,16 @@ std::string ErrorCode(const std::function<void()>& f) {
     return "ok";
 }
 
+// Chave de tradução do erro (vazia se o erro não tiver).
+std::string ErrorKey(const std::function<void()>& f) {
+    try {
+        f();
+    } catch (const fwsvc::RequestError& e) {
+        return e.Key().empty() ? "(no key)" : e.Key();
+    }
+    return "ok";
+}
+
 // Cria uma instância do pipe (sem atender): o cliente consegue abrir mesmo assim.
 HANDLE CreateTestPipe(const std::wstring& name, bool first) {
     return CreateNamedPipeW(name.c_str(),
@@ -726,6 +759,8 @@ void TestCore() {
     ghost.programs = {fw::Program::FromPath(L"C:\\nao\\existe.exe")};
     CHECK(ErrorCode([&] { core.Handle("addRule", {{"rule", fw::ToJson(ghost)}}, true); }) ==
           "invalid");
+    CHECK(ErrorKey([&] { core.Handle("addRule", {{"rule", fw::ToJson(ghost)}}, true); }) ==
+          "program_unreadable");
 
     // Regra inconsistente: recusada, nada gravado.
     fw::Rule bad = rule;
@@ -744,8 +779,11 @@ void TestCore() {
 
     // Excluir: regra do produto não; do usuário sim.
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, true); }) == "invalid");
+    CHECK(ErrorKey([&] { core.Handle("deleteRule", {{"id", 1}}, true); }) == "builtin_no_delete");
     CHECK(core.Handle("deleteRule", {{"id", id}}, true)["deleted"] == id);
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", id}}, true); }) == "not_found");
+    CHECK(ErrorKey([&] { core.Handle("deleteRule", {{"id", id}}, true); }) == "rule_not_found");
+    CHECK(ErrorKey([&] { core.Handle("deleteRule", {{"id", 1}}, false); }) == "forbidden");
     CHECK(core.Handle("listRules", {{"all", true}}, false).size() == 12);
 
     CHECK(core.Handle("listEvents", {{"last", 10}}, false).empty());
@@ -904,8 +942,22 @@ void TestProgramCheck() {
         }
     }
     CHECK(onlyGone);
-    const Json warnings = core.Handle("status", Json::object(), false)["warnings"];
+    const Json status = core.Handle("status", Json::object(), false);
+    const Json& warnings = status["warnings"];
     CHECK(warnings.size() == 2);
+    // Também com código e parâmetros, para a FwUI traduzir.
+    const Json& items = status["warningItems"];
+    CHECK(items.size() == 2);
+    bool deleted = false;
+    bool removed = false;
+    for (const auto& item : items) {
+        deleted = deleted || item["code"] == "exe_changed_deleted";
+        removed = removed || item["code"] == "exe_changed_removed";
+        CHECK(item["args"].contains("time") && item["args"].contains("rule") &&
+              item["args"].contains("path") && item["args"].contains("id"));
+        CHECK(item["text"].get<std::string>().starts_with(item["args"]["time"].get<std::string>()));
+    }
+    CHECK(deleted && removed);
 
     // Banco antigo (hash vazio): o hash é gravado ao conferir.
     {

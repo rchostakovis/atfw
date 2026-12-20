@@ -5,6 +5,7 @@
 #include "fwcommon/NetEvents.h"
 #include "fwcommon/ProgramCheck.h"
 #include "fwcommon/Protocol.h"
+#include "fwcommon/Warning.h"
 #include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpEngine.h"
 
@@ -27,12 +28,19 @@ namespace fwsvc {
 // Erro de um pedido, devolvido ao cliente como {"ok": false, "code": ..., "error": ...}.
 class RequestError : public std::runtime_error {
 public:
-    RequestError(std::string code, const std::string& message)
-        : std::runtime_error(message), code_(std::move(code)) {}
+    // message: texto em inglês. key + args (opcionais): para o cliente traduzir (FwUI).
+    RequestError(std::string code, const std::string& message, std::string key = {},
+                 fw::Json args = fw::Json::object())
+        : std::runtime_error(message), code_(std::move(code)), key_(std::move(key)),
+          args_(std::move(args)) {}
     [[nodiscard]] const std::string& Code() const noexcept { return code_; }
+    [[nodiscard]] const std::string& Key() const noexcept { return key_; }
+    [[nodiscard]] const fw::Json& Args() const noexcept { return args_; }
 
 private:
     std::string code_;
+    std::string key_;
+    fw::Json args_;
 };
 
 class FirewallCore {
@@ -70,7 +78,7 @@ public:
 private:
     struct Applied {
         std::vector<std::uint64_t> permitIds;
-        std::vector<std::wstring> warnings;
+        std::vector<fw::Warning> warnings;
         size_t activeRules = 0;
     };
 
@@ -114,7 +122,7 @@ private:
 
     // Muda o banco com `change` e reaplica os filtros; se a WFP falhar, desfaz a mudança.
     void ChangeAndApply(const std::function<void()>& change, const std::function<void()>& undo);
-    std::vector<std::wstring> Validate(const fw::Rule& rule);
+    std::vector<fw::Warning> Validate(const fw::Rule& rule);
     fw::Rule RequireRule(std::int64_t id);
 
     Options options_;
@@ -126,7 +134,7 @@ private:
     fw::NetEventMonitor monitor_;
     std::unordered_map<std::uint64_t, fw::Layer> blockFilters_;  // nega-tudo persistentes
     size_t bootFilters_ = 0;
-    std::wstring bootWarning_;  // falha ao criar os filtros de boot (vazio = ok)
+    std::optional<fw::Warning> bootWarning_;  // falha ao criar os filtros de boot
     bool monitoring_ = false;
     Applied applied_;
     std::unordered_set<std::wstring> denied_;  // chaves (ProgramKey) da lista de negados
@@ -138,7 +146,7 @@ private:
         std::optional<std::wstring> hash;
     };
     std::unordered_map<std::wstring, WatchedFile> files_;  // por ProgramKey
-    std::vector<std::wstring> programWarnings_;  // liberações retiradas desde o início
+    std::vector<fw::Warning> programWarnings_;  // liberações retiradas desde o início
     std::jthread watcher_;
 
     std::mutex sinksMutex_;
