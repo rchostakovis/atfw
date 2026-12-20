@@ -9,7 +9,8 @@
 namespace fw {
 
 struct Warning {
-    // rule_invalid, program_not_found, service_not_found, no_usable_program, boot_filters_failed,
+    // rule_invalid, program_not_found, service_not_found, service_no_sid, no_usable_program,
+    // boot_filters_failed,
     // exe_changed_removed, exe_changed_deleted, exe_changed_disabled
     std::string code;
     // Parâmetros por nome: rule (nome), ruleKey (chave da regra de fábrica, se for), id, path,

@@ -175,6 +175,7 @@
   <data name="SvcW_rule_invalid" xml:space="preserve"><value>La regla {id} "{rule}" no es válida y se ignoró: {reason}</value></data>
   <data name="SvcW_program_not_found" xml:space="preserve"><value>Regla "{rule}": programa no encontrado, ignorado: {path}</value></data>
   <data name="SvcW_service_not_found" xml:space="preserve"><value>Regla "{rule}": servicio no encontrado, ignorado: {service}</value></data>
+  <data name="SvcW_service_no_sid" xml:space="preserve"><value>Regla "{rule}": el servicio {service} no tiene SID propio, así que la regla permite CUALQUIER servicio de svchost.exe.</value></data>
   <data name="SvcW_no_usable_program" xml:space="preserve"><value>Regla "{rule}": ningún programa utilizable, así que la regla no permite nada.</value></data>
   <data name="SvcW_boot_filters_failed" xml:space="preserve"><value>No se crearon los filtros de arranque; la protección empieza cuando se inicia el servicio BFE: {detail}</value></data>
   <data name="SvcW_exe_changed_removed" xml:space="preserve"><value>Regla {id} "{rule}": el ejecutable cambió y se quitó de la regla: {path}</value></data>

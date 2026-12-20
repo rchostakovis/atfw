@@ -12,6 +12,7 @@
 #include "fwcommon/ProgramCheck.h"
 #include "fwcommon/Protocol.h"
 #include "fwcommon/RuleText.h"
+#include "fwcommon/Security.h"
 #include "fwcommon/Guids.h"
 #include "fwcommon/Text.h"
 #include "fwcommon/WfpCleanup.h"
@@ -289,6 +290,28 @@ void TestTranslation() {
         if (c.field == fw::Condition::Field::AppId) {
             CHECK(c.text.ends_with(L"\\System32\\svchost.exe"));
         }
+    }
+    // Serviço sem SID próprio (SERVICE_SID_TYPE_NONE): libera o svchost.exe inteiro, com aviso.
+    CHECK(!fw::ServiceHasNoSid(L"Dnscache"));
+    CHECK(!fw::ServiceHasNoSid(L"ServicoQueNaoExiste123"));
+    std::wstring noSid;
+    for (const wchar_t* name : {L"Themes", L"ProfSvc", L"gpsvc", L"SysMain", L"Appinfo"}) {
+        if (fw::ServiceHasNoSid(name)) {
+            noSid = name;
+            break;
+        }
+    }
+    if (noSid.empty()) {
+        std::wprintf(L"  (nenhum serviço sem SID próprio encontrado: teste do svchost inteiro pulado)\n");
+    } else {
+        dns.programs = {fw::Program::FromService(noSid)};
+        std::vector<fw::Warning> items;
+        specs = fw::BuildRuleFilters(dns, items);
+        CHECK(specs.size() == 2);
+        CHECK(HasField(specs[0], fw::Condition::Field::AppId));
+        CHECK(!HasField(specs[0], fw::Condition::Field::UserId));
+        CHECK(items.size() == 1 && items[0].code == "service_no_sid");
+        CHECK(specs[0].name.find(noSid) != std::wstring::npos);
     }
     dns.programs = {fw::Program::FromService(L"ServicoQueNaoExiste123")};
     warnings.clear();

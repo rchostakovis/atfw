@@ -35,7 +35,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (410 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (417 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -67,6 +67,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Runtime C++ | **estático** (`/MT`, triplet `x64-windows-static`) | um `msvcp140.dll` antigo na VM derrubava o `fw.exe` (M3) |
 | vcpkg | clone git (`VCPKG_ROOT` ou `C:\vcpkg`) com `builtin-baseline` | o vcpkg do VS não é clone e o git da máquina tem erro de SSL |
 | Retenção de eventos | últimos 100.000; botão **Limpar registros** na FwUI | decisão de 2026-12-19 |
+| Serviço sem SID próprio | `svc:` libera o **`svchost.exe` inteiro** naquele protocolo/porta, com aviso | decisão do usuário em 2026-12-20 (opção c) |
 | MLD do ICMPv6 (tipos 130–132, 143) | **bloqueado**; o usuário libera com uma regra `icmpv6` | bloqueia tudo e o usuário libera; decisão de 2026-12-20 |
 | Coleta de eventos da WFP | liga se estiver desligada e restaura ao parar | é uma opção global da máquina |
 
@@ -143,7 +144,12 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [x] `fw test-run` depois de um `fw panic`: não mostra aviso ao sair (confirmado no teste da M7a).
 - [x] **ICMPv6** (2026-12-20): a regra essencial fica nos tipos 1, 2, 3, 4, 133–137; o MLD (130–132 e 143)
       fica bloqueado — bloqueia tudo e o usuário libera, criando uma regra `icmpv6` com esses tipos.
-- [ ] Pontos em aberto da SPEC 14: serviços sem SID próprio, fase 2.
+- [x] **Serviços sem SID próprio** (2026-12-20): `svc:<serviço>` de um serviço com `SERVICE_SID_TYPE_NONE` libera o
+      `svchost.exe` inteiro naquele protocolo/porta (sem a condição de usuário), com o aviso `service_no_sid`
+      (traduzido na FwUI). Para depois: ligar o SID do serviço (`sc sidtype ... unrestricted`), reiniciar o serviço
+      pela FwUI e desfazer na desinstalação. Conferido na VM: `fw allow svc:Themes udp 123` mostra o aviso
+      (também no `fw status`) e o W32Time (outro serviço) passa a sincronizar pelo UDP 123; sem a regra, bloqueado.
+- [ ] Pontos em aberto da SPEC 14: fase 2.
 
 ## Histórico das sessões
 

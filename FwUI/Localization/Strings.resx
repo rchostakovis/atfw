@@ -175,6 +175,7 @@
   <data name="SvcW_rule_invalid" xml:space="preserve"><value>Rule {id} "{rule}" is invalid and was ignored: {reason}</value></data>
   <data name="SvcW_program_not_found" xml:space="preserve"><value>Rule "{rule}": program not found, ignored: {path}</value></data>
   <data name="SvcW_service_not_found" xml:space="preserve"><value>Rule "{rule}": service not found, ignored: {service}</value></data>
+  <data name="SvcW_service_no_sid" xml:space="preserve"><value>Rule "{rule}": service {service} has no SID of its own, so the rule allows ANY service in svchost.exe.</value></data>
   <data name="SvcW_no_usable_program" xml:space="preserve"><value>Rule "{rule}": no usable program, so the rule allows nothing.</value></data>
   <data name="SvcW_boot_filters_failed" xml:space="preserve"><value>Boot-time filters were not created; protection starts when the BFE service starts: {detail}</value></data>
   <data name="SvcW_exe_changed_removed" xml:space="preserve"><value>Rule {id} "{rule}": the executable changed and was removed from the rule: {path}</value></data>

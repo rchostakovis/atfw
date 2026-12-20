@@ -173,10 +173,21 @@ bool ProgramConditions(const Rule& rule, const Program& program, std::vector<Con
             }
             out.push_back({.field = Condition::Field::AppId,
                            .text = ExpandEnv(L"%SystemRoot%\\System32\\svchost.exe")});
+            label = program.serviceName;
+            if (ServiceHasNoSid(program.serviceName)) {
+                // Sem SID próprio no token não dá para separar o serviço: a regra libera o
+                // svchost.exe inteiro (SPEC 5.4, decisão de 2026-12-20), e avisa sempre.
+                warnings.push_back(RuleWarning(
+                    "service_no_sid", rule,
+                    std::format(L"rule \"{}\": service {} has no SID of its own, so the rule "
+                                L"allows ANY service in svchost.exe",
+                                rule.name, program.serviceName),
+                    {{"service", program.serviceName}}));
+                return true;
+            }
             out.push_back({.field = Condition::Field::UserId,
                            .text = *sid,
                            .label = program.serviceName});
-            label = program.serviceName;
             return true;
         }
 

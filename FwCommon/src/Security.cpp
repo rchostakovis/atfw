@@ -45,4 +45,23 @@ std::optional<std::wstring> ServiceSid(const std::wstring& serviceName) {
     return result;
 }
 
+bool ServiceHasNoSid(const std::wstring& serviceName) {
+    SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+    if (scm == nullptr) {
+        return false;
+    }
+    bool none = false;
+    if (SC_HANDLE service = OpenServiceW(scm, serviceName.c_str(), SERVICE_QUERY_CONFIG)) {
+        SERVICE_SID_INFO info{};
+        DWORD needed = 0;
+        if (QueryServiceConfig2W(service, SERVICE_CONFIG_SERVICE_SID_INFO,
+                                 reinterpret_cast<BYTE*>(&info), sizeof(info), &needed)) {
+            none = info.dwServiceSidType == SERVICE_SID_TYPE_NONE;
+        }
+        CloseServiceHandle(service);
+    }
+    CloseServiceHandle(scm);
+    return none;
+}
+
 }  // namespace fw
