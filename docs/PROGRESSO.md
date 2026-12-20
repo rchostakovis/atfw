@@ -154,7 +154,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       `AtfwCli`/`AtfwCommon`/`AtfwTests`. Código interno (`namespace fw`, pasta `fwcommon/`) sem mudança. A AtfwUI lê
       o idioma da chave antiga se a nova não existe e corrige o início com o Windows para o executável novo. Os
       roteiros `TESTE-M*.md` ficam com os nomes da época. Na máquina já instalada: `FwService.exe uninstall` (o
-      antigo) e depois `AtfwService.exe install`; o banco fica.
+      antigo) e depois `AtfwService.exe install`; o banco fica. Conferido na VM: migração feita assim (regras mantidas,
+      20 permissões), DNS pelo Dnscache responde, AtfwUI conectada (ícone azul), popup de bloqueio e idioma
+      (português) lido da chave antiga.
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 
 ## Histórico das sessões
