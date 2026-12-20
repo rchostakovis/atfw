@@ -178,10 +178,6 @@ public partial class RuleWizard : Window
             {
                 warnings.Add(Loc.T("Wiz_WarnNotFound"));
             }
-            else if (Fmt.IsUserWritablePath(path))
-            {
-                warnings.Add(Loc.T("Wiz_WarnWritable"));
-            }
         }
         WarningText.Text = string.Join("\n", warnings);
         WarningText.Visibility = warnings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -90,21 +90,4 @@ public static class Fmt
         var name = Path.GetFileName(path);
         return string.IsNullOrEmpty(name) ? path : name;
     }
-
-    /// <summary>
-    /// Pasta gravável por usuários comuns (perfis, Temp): outro programa pode substituir o
-    /// executável e herdar a permissão (SPEC 7.3).
-    /// </summary>
-    public static bool IsUserWritablePath(string path)
-    {
-        var p = ProgramKey(path);
-        var drive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").ToLowerInvariant();
-        string[] prefixes =
-        [
-            drive + @"\users\",
-            ProgramKey(Path.GetTempPath()),
-            ProgramKey(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) + "\\",
-        ];
-        return prefixes.Any(prefix => prefix.Length > 3 && p.StartsWith(prefix, StringComparison.Ordinal));
-    }
 }

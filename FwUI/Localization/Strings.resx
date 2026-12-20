@@ -132,7 +132,6 @@
   <data name="Wiz_BrowseTitle" xml:space="preserve"><value>Choose the program</value></data>
   <data name="Wiz_WarnAny" xml:space="preserve"><value>The rule applies to ANY program: any of them, malware included, will be able to use these ports.</value></data>
   <data name="Wiz_WarnNotFound" xml:space="preserve"><value>File not found: the rule will have no effect while it does not exist.</value></data>
-  <data name="Wiz_WarnWritable" xml:space="preserve"><value>The program is in a folder the user can change (profile, Downloads, Temp): another program can replace it and inherit this permission.</value></data>
   <data name="Wiz_NeedName" xml:space="preserve"><value>Give the rule a name.</value></data>
   <data name="Wiz_NeedPath" xml:space="preserve"><value>Enter the program path.</value></data>
   <data name="Wiz_NeedService" xml:space="preserve"><value>Enter the service name.</value></data>

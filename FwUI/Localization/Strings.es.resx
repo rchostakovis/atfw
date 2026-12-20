@@ -132,7 +132,6 @@
   <data name="Wiz_BrowseTitle" xml:space="preserve"><value>Elija el programa</value></data>
   <data name="Wiz_WarnAny" xml:space="preserve"><value>La regla vale para CUALQUIER programa: cualquiera, incluso un malware, podrá usar estos puertos.</value></data>
   <data name="Wiz_WarnNotFound" xml:space="preserve"><value>Archivo no encontrado: la regla no tendrá efecto mientras no exista.</value></data>
-  <data name="Wiz_WarnWritable" xml:space="preserve"><value>El programa está en una carpeta que el usuario puede modificar (perfil, Descargas, Temp): otro programa puede reemplazarlo y heredar este permiso.</value></data>
   <data name="Wiz_NeedName" xml:space="preserve"><value>Dé un nombre a la regla.</value></data>
   <data name="Wiz_NeedPath" xml:space="preserve"><value>Indique la ruta del programa.</value></data>
   <data name="Wiz_NeedService" xml:space="preserve"><value>Indique el nombre del servicio.</value></data>
