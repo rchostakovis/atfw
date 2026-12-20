@@ -121,7 +121,10 @@
                         <TextBlock Text="{l:Tr Opt_Language}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="LanguageBox" MinWidth="170" SelectionChanged="OnLanguageChanged" />
                     </StackPanel>
-                    <Button Content="{l:Tr Btn_Refresh}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnRefresh" />
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />
+                        <Button Content="{l:Tr Menu_Manual}" Margin="8,0,0,0" Click="OnManual" />
+                    </StackPanel>
                 </StackPanel>
             </TabItem>
         </TabControl>

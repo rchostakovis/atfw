@@ -34,8 +34,8 @@ Rode `C:\setup\atfw-setup-0.0.1.exe`. Esperado, na ordem:
 7. **não** aparece a tela "Antes de instalar" (o serviço já existia); nenhuma tela de pasta;
 8. **Pronto para instalar**: a pasta, as tarefas e "Serviço do firewall: Atualizar o AtfwService da versão ?…"
    (a instalação manual não registrou versão);
-9. **Conclusão** com a imagem azul, o texto "já está protegendo este computador" e "Abrir a AtfwUI"
-   marcado; a AtfwUI abre conectada (ícone azul).
+9. **Conclusão** com a imagem azul, o texto "já está protegendo este computador", "Abrir a AtfwUI"
+   marcado e "Ler o manual do usuário" desmarcado; a AtfwUI abre conectada (ícone azul).
 
 Se o Windows da VM estiver no modo escuro, as telas ficam escuras (o instalador segue o Windows).
 
@@ -49,7 +49,11 @@ Esperado: `BINARY_PATH_NAME` = `"C:\Program Files\atfw\AtfwService.exe"`, servi�
 regras de antes. No **B**: `powershell -c "Resolve-DnsName example.com"` funciona.
 
 Abra um prompt **novo** (B) e rode `atfw status` (sem caminho): funciona (PATH). Na área de trabalho
-e no menu Iniciar há o atalho **Another Tiny Firewall**.
+e no menu Iniciar há o atalho **Another Tiny Firewall**; no menu Iniciar também
+**Another Tiny Firewall - Manual do usuário**, que abre o manual em português no navegador (sem internet).
+Na AtfwUI: o menu do ícone da bandeja tem **Manual do usuário**, e a aba Status tem o botão
+**Manual do usuário**; os dois abrem o mesmo manual. Troque o idioma para English na aba Status e clique
+de novo: abre o manual em inglês.
 
 ## 2. Desinstalação: a rede volta
 

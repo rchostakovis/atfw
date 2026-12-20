@@ -7,6 +7,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="Tray_Open" xml:space="preserve"><value>Abrir</value></data>
   <data name="Tray_Exit" xml:space="preserve"><value>Sair</value></data>
+  <data name="Menu_Manual" xml:space="preserve"><value>Manual do usuário</value></data>
   <data name="Tray_Active" xml:space="preserve"><value>Another Tiny Firewall: ativo</value></data>
   <data name="Tray_NoService" xml:space="preserve"><value>Another Tiny Firewall: sem conexão com o serviço</value></data>
   <data name="Btn_Refresh" xml:space="preserve"><value>Atualizar</value></data>

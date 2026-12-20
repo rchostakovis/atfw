@@ -9,6 +9,9 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 > The default-deny is *persistent*: when the service is stopped (and after a reboot, until it starts) the
 > network is **blocked**. To turn the firewall off, use `atfw panic` (or `AtfwService.exe uninstall`).
 
+**User guide:** [English](docs/manual/en.md) · [Português (Brasil)](docs/manual/pt-BR.md) ·
+[Español](docs/manual/es.md). The installer also installs it as HTML (Start menu, and "User guide" in AtfwUI).
+
 ## What it does
 
 - **Blocks everything by default**, inbound and outbound, IPv4 and IPv6, and only lets through what is explicitly

@@ -32,6 +32,7 @@ public partial class App : Application
     private MainWindow? _main;
     private Forms.ToolStripItem? _trayOpen;
     private Forms.ToolStripItem? _trayExit;
+    private Forms.ToolStripItem? _trayManual;
     private bool _connected;
 
     public Notifier Notifier { get; } = new();
@@ -153,6 +154,7 @@ public partial class App : Application
     {
         var menu = new Forms.ContextMenuStrip();
         _trayOpen = menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => ShowMain());
+        _trayManual = menu.Items.Add(Loc.T("Menu_Manual"), null, (_, _) => Manual.Open());
         menu.Items.Add(new Forms.ToolStripSeparator());
         _trayExit = menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => ExitApp());
         _trayIconOn = LoadTrayIcon("AtfwUI.Tray.ico");
@@ -190,6 +192,7 @@ public partial class App : Application
     {
         if (_trayOpen is not null) _trayOpen.Text = Loc.T("Tray_Open");
         if (_trayExit is not null) _trayExit.Text = Loc.T("Tray_Exit");
+        if (_trayManual is not null) _trayManual.Text = Loc.T("Menu_Manual");
         SetTrayState(_connected);
         Notifier.RefreshTexts();
     }

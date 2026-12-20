@@ -90,6 +90,8 @@ public partial class MainWindow : Window
 
     private async void OnRefresh(object sender, RoutedEventArgs e) => await RefreshCurrentAsync();
 
+    private void OnManual(object sender, RoutedEventArgs e) => Services.Manual.Open();
+
     // --- Regras ------------------------------------------------------------------
 
     private async Task LoadRulesAsync()

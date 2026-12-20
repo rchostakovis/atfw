@@ -161,7 +161,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       (português) lido da chave antiga.
 - [ ] **Distribuição** (discutida em 2026-12-20): instalador **feito com Inno Setup 7** (`installer\atfw.iss`,
       gerado por `installer\build.ps1`; idioma, splash, arte própria, modo escuro, PATH, bloqueio de downgrade),
-      **aguardando o teste na VM** ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)). Em aberto: assinatura
+      **aguardando o teste na VM** ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)). Manual do usuário em inglês,
+      português e espanhol (`docs/manual/*.md`), instalado em HTML (`tools\manual\build-manual.ps1`), com atalho
+      no menu Iniciar e "Manual do usuário" na AtfwUI (menu da bandeja e aba Status). Em aberto: assinatura
       digital, AtfwUI autocontida ou não, build das versões. Requisitos e decisões em aberto em
       [DISTRIBUICAO.md](DISTRIBUICAO.md).
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).

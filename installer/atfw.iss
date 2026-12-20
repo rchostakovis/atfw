@@ -12,9 +12,10 @@
 #define BinDir Root + "\bin\x64\Release"
 #define UiExe BinDir + "\AtfwUI-publish\AtfwUI.exe"
 #define ArtDir Root + "\bin\installer\art"
+#define ManualDir Root + "\bin\manual"
 
-#if !FileExists(BinDir + "\atfw.exe") || !FileExists(BinDir + "\AtfwService.exe") || !FileExists(UiExe) || !FileExists(ArtDir + "\splash.png")
-  #error Faltam arquivos: rode installer\build.ps1 (executáveis em Release x64, AtfwUI publicada e a arte).
+#if !FileExists(BinDir + "\atfw.exe") || !FileExists(BinDir + "\AtfwService.exe") || !FileExists(UiExe) || !FileExists(ArtDir + "\splash.png") || !FileExists(ManualDir + "\manual.en.html")
+  #error Faltam arquivos: rode installer\build.ps1 (executáveis em Release x64, AtfwUI publicada, a arte e o manual).
 #endif
 
 ; Versão: a dos executáveis (fonte única: AtfwCommon\include\fwcommon\VersionInfo.h).
@@ -119,6 +120,14 @@ en.TaskAddToPath=Add atfw.exe to the PATH (use "atfw" in any command prompt)
 ptbr.TaskAddToPath=Adicionar o atfw.exe ao PATH (usar "atfw" em qualquer prompt)
 es.TaskAddToPath=Agregar atfw.exe al PATH (usar "atfw" en cualquier símbolo del sistema)
 
+en.ManualShortcut={#AppName} - User guide
+ptbr.ManualShortcut={#AppName} - Manual do usuário
+es.ManualShortcut={#AppName} - Manual del usuario
+
+en.ReadManual=Read the user guide
+ptbr.ReadManual=Ler o manual do usuário
+es.ReadManual=Leer el manual del usuario
+
 en.LaunchUI=Open AtfwUI
 ptbr.LaunchUI=Abrir a AtfwUI
 es.LaunchUI=Abrir AtfwUI
@@ -177,12 +186,15 @@ Source: "{#BinDir}\atfw.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BinDir}\AtfwService.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#UiExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"
+; Manual do usuário em HTML (tools\manual\build-manual.ps1), um por idioma: abre sem internet.
+Source: "{#ManualDir}\manual.*.html"; DestDir: "{app}\manual"; Flags: ignoreversion
 ; Só para o splash (não é instalado).
 Source: "{#ArtDir}\splash.png"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\AtfwUI.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\AtfwUI.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{cm:ManualShortcut}"; Filename: "{app}\manual\manual.{cm:UiLanguage}.html"
 
 [Run]
 ; Idioma e início com o Windows: gravados pela AtfwUI no HKCU do usuário que abriu o instalador
@@ -190,6 +202,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\AtfwUI.exe"; Tasks: desktopic
 Filename: "{app}\AtfwUI.exe"; Parameters: "--setup {cm:UiLanguage} 1"; Tasks: autostart; Flags: runasoriginaluser waituntilterminated
 Filename: "{app}\AtfwUI.exe"; Parameters: "--setup {cm:UiLanguage} 0"; Tasks: not autostart; Flags: runasoriginaluser waituntilterminated
 Filename: "{app}\AtfwUI.exe"; Description: "{cm:LaunchUI}"; Flags: postinstall nowait runasoriginaluser skipifsilent
+Filename: "{app}\manual\manual.{cm:UiLanguage}.html"; Description: "{cm:ReadManual}"; Flags: postinstall shellexec nowait runasoriginaluser skipifsilent unchecked
 
 [Code]
 const

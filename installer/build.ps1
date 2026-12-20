@@ -1,5 +1,5 @@
 ﻿# Gera o instalador: compila em Release x64, roda os testes, publica a AtfwUI, gera a arte
-# (installer\make-art.ps1) e roda o Inno Setup 7.
+# (installer\make-art.ps1) e o manual (tools\manual\build-manual.ps1) e roda o Inno Setup 7.
 #   powershell -ExecutionPolicy Bypass -File installer\build.ps1
 # Saída: bin\installer\atfw-setup-<versão>.exe
 $ErrorActionPreference = 'Stop'
@@ -34,6 +34,9 @@ $version = [regex]::Match((Get-Content -Raw AtfwCommon\include\fwcommon\VersionI
                            'ATFW_VERSION_STR\s+"([^"]+)"').Groups[1].Value
 Invoke-Step "Arte do instalador (v$version)" {
     powershell -NoProfile -ExecutionPolicy Bypass -File installer\make-art.ps1 -Version $version | Out-Null
+}
+Invoke-Step 'Manual do usuário (HTML)' {
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\manual\build-manual.ps1 -Version $version | Out-Null
 }
 Invoke-Step 'Instalador (Inno Setup)' { & $iscc /Qp installer\atfw.iss }
 
