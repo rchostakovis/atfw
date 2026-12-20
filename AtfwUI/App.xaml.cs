@@ -14,6 +14,7 @@ namespace AtfwUI;
 ///   AtfwUI.exe                 abre a janela (ou mostra a que já está aberta)
 ///   AtfwUI.exe --tray          só na bandeja (início com o Windows)
 ///   AtfwUI.exe --apply &lt;b64&gt;   cópia elevada que grava uma alteração (Elevation) e sai
+///   AtfwUI.exe --setup &lt;idioma&gt; &lt;0|1&gt;   (instalador) idioma, se ainda não escolhido, e início com o Windows; sai
 ///   --pipe &lt;nome&gt;            outro pipe (desenvolvimento; o mesmo que ATFW_PIPE)
 ///   --lang &lt;código&gt;          idioma só desta execução (en, pt-BR, es); a cópia elevada recebe o da interface
 /// </summary>
@@ -56,6 +57,15 @@ public partial class App : Application
         if (apply >= 0)
         {
             Shutdown(apply + 1 < args.Length ? Elevation.ApplyFromArgument(args[apply + 1]) : 2);
+            return;
+        }
+
+        // Chamado pelo instalador como o usuário original (não o administrador): grava o idioma do
+        // instalador, se o usuário ainda não escolheu um, e liga/desliga o início com o Windows.
+        var setup = Array.IndexOf(args, "--setup");
+        if (setup >= 0)
+        {
+            Shutdown(SetupUser(args.Skip(setup + 1).ToArray()));
             return;
         }
 
@@ -107,6 +117,30 @@ public partial class App : Application
             }
         }
 #endif
+    }
+
+    /// <summary>--setup &lt;idioma&gt; &lt;0|1&gt;: retorna 0 se gravou tudo, 1 se algo falhou, 2 se faltam argumentos.</summary>
+    private static int SetupUser(string[] args)
+    {
+        if (args.Length < 2 || args[1] is not ("0" or "1"))
+        {
+            return 2;
+        }
+        var code = 0;
+        if (!Loc.HasSaved())
+        {
+            Loc.Instance.SetLanguage(args[0], save: true);
+        }
+        try
+        {
+            Autostart.Enabled = args[1] == "1";
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException
+                                       or System.IO.IOException)
+        {
+            code = 1;
+        }
+        return code;
     }
 
     private void OnBlock(BlockEventItem e)

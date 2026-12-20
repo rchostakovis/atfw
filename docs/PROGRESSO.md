@@ -21,7 +21,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Próximo passo
 
-1. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
+1. Testar o instalador na VM ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)); depois, o resto da distribuição
+   ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI autocontida ou não, build das versões.
+2. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
    ou uma das pendências.
 
 ## O que existe hoje
@@ -157,6 +159,12 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       antigo) e depois `AtfwService.exe install`; o banco fica. Conferido na VM: migração feita assim (regras mantidas,
       20 permissões), DNS pelo Dnscache responde, AtfwUI conectada (ícone azul), popup de bloqueio e idioma
       (português) lido da chave antiga.
+- [ ] **Distribuição** (discutida em 2026-12-20): instalador **feito com Inno Setup 7** (`installer\atfw.iss`,
+      gerado por `installer\build.ps1`; idioma, splash, arte própria, modo escuro, PATH, bloqueio de downgrade),
+      **aguardando o teste na VM** ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)). Em aberto: assinatura
+      digital, AtfwUI autocontida ou não, build das versões. Requisitos e decisões em aberto em
+      [DISTRIBUICAO.md](DISTRIBUICAO.md).
+- [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 
 ## Histórico das sessões

@@ -104,6 +104,21 @@ public sealed class Loc : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Se este usuário já escolheu um idioma (o instalador não troca uma escolha feita).</summary>
+    public static bool HasSaved()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(SettingsKey)
+                            ?? Registry.CurrentUser.OpenSubKey(OldSettingsKey);
+            return key?.GetValue(LanguageValue) is string;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Troca o idioma; <paramref name="save"/> grava a escolha para as próximas vezes.</summary>
     public void SetLanguage(string code, bool save)
     {
