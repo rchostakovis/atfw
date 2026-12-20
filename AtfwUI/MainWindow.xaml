@@ -102,6 +102,7 @@
                             <DataGridTextColumn Header="{l:Tr Col_Count}" Binding="{Binding Count}" Width="55" />
                             <DataGridTextColumn Header="{l:Tr Col_Last}" Binding="{Binding LastLabel}" Width="130" />
                             <DataGridTextColumn Header="" Binding="{Binding DeniedLabel}" Width="75" />
+                            <DataGridTextColumn Header="{l:Tr Col_Description}" Binding="{Binding Description}" Width="220" />
                             <DataGridTextColumn Header="{l:Tr Col_Path}" Binding="{Binding AppPath}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>

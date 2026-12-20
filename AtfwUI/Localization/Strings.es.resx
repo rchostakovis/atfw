@@ -36,6 +36,7 @@
   <data name="Tab_Blocks" xml:space="preserve"><value>Bloqueos</value></data>
   <data name="Btn_AllowBlock" xml:space="preserve"><value>Permitir…</value></data>
   <data name="Col_Destination" xml:space="preserve"><value>Destino</value></data>
+  <data name="Col_Description" xml:space="preserve"><value>Descripción</value></data>
   <data name="Col_Count" xml:space="preserve"><value>Veces</value></data>
   <data name="Col_Last" xml:space="preserve"><value>Último</value></data>
   <data name="Col_Path" xml:space="preserve"><value>Ruta</value></data>

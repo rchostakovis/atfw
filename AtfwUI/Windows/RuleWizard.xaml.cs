@@ -52,6 +52,10 @@ public partial class RuleWizard : Window
         w.Intro.Text = attempts.Count > 1
             ? Loc.T("Wiz_FromAttemptsIntro", Fmt.FileName(e.AppPath), Policy.Summary(attempts))
             : Loc.T("Wiz_FromEventIntro", Fmt.FileName(e.AppPath), e.What);
+        if (ProgramInfo.Describe(e.AppPath) is { Length: > 0 } info)
+        {
+            w.Intro.Text = info + "\n" + w.Intro.Text;
+        }
         w._offerDns = !Policy.IsDns(e) && attempts.Any(a => a.Direction == "out" && a.Protocol == 17 && a.RemotePort == 53);
         if (e.AppPath.Length > 0 && !e.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase))
         {

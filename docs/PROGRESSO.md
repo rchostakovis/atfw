@@ -171,6 +171,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       dele anteriores à regra (na fila ou atrasados) são descartados; (2) o aviso junta as tentativas
       distintas e o assistente parte da mais útil (web antes de DNS), com "Também liberar DNS (UDP 53)" à
       parte; (3) destinos multicast/broadcast (mDNS, SSDP, LLMNR) não geram aviso (continuam bloqueados).
+- [x] **Quem é o programa** (2026-12-20, conferido na VM): o aviso, o assistente e a aba
+      Bloqueios mostram a descrição e a empresa do executável ("Background Task Host · Microsoft Corporation").
+      Só informativo; o texto vem do arquivo e não é verificado. Próximos candidatos discutidos: app por trás
+      de hospedeiros (backgroundTaskHost, pelo pacote do app no WFP) e consultar as regras do Firewall do
+      Windows como referência.
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 

@@ -67,7 +67,9 @@ Haga doble clic en el icono para abrir la ventana. Con el botón derecho están 
 
 ## El aviso de bloqueo
 
-Cuando un programa intenta conectarse y no hay una regla para él, aparece el aviso **Conexión bloqueada**. Muestra el programa, la ruta de su archivo y lo que intentó hacer (por ejemplo, "conectarse a 203.0.113.10 (TCP 443)"). Si el programa lo intentó varias veces, el aviso indica cuántas. Si intentó destinos diferentes, los muestra todos, por ejemplo "Intentó: TCP 443, UDP 443, UDP 53." El asistente que abre **Permitir…** parte del intento más útil (la web va antes que el DNS) y ofrece los demás como opciones.
+Cuando un programa intenta conectarse y no hay una regla para él, aparece el aviso **Conexión bloqueada**. Muestra el programa, la descripción y la empresa que declara el propio archivo (por ejemplo, "Background Task Host · Microsoft Corporation"), la ruta de su archivo y lo que intentó hacer (por ejemplo, "conectarse a 203.0.113.10 (TCP 443)"). Si el programa lo intentó varias veces, el aviso indica cuántas.
+
+> **Atención:** la descripción y la empresa las escribe quien hizo el programa, y atfw no las verifica. Un programa malicioso puede decir que es de "Microsoft". En caso de duda, mire la ruta del archivo: los programas de Windows están en `C:\Windows`. Si intentó destinos diferentes, los muestra todos, por ejemplo "Intentó: TCP 443, UDP 443, UDP 53." El asistente que abre **Permitir…** parte del intento más útil (la web va antes que el DNS) y ofrece los demás como opciones.
 
 Después de permitir un programa, sus bloqueos ocurridos antes de la regla no muestran otro aviso. Si el programa intenta un destino que la regla no cubre, aparece un aviso nuevo.
 
@@ -112,7 +114,7 @@ Los programas que recibieron **No permitir**. Siguen bloqueados y no muestran av
 
 ### Bloqueos
 
-El registro de las conexiones bloqueadas, agrupadas por programa y destino, con cuántas veces ocurrieron y cuándo fue la última. Seleccione una línea y haga clic en **Permitir…** para crear una regla a partir de ella, o en **No permitir** para denegar el programa. **Borrar registros** elimina el registro de bloqueos; las reglas y los programas denegados no cambian.
+El registro de las conexiones bloqueadas, agrupadas por programa y destino, con la descripción del programa, cuántas veces ocurrieron y cuándo fue la última. Seleccione una línea y haga clic en **Permitir…** para crear una regla a partir de ella, o en **No permitir** para denegar el programa. **Borrar registros** elimina el registro de bloqueos; las reglas y los programas denegados no cambian.
 
 ### Estado
 

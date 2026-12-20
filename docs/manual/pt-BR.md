@@ -67,7 +67,9 @@ Clique duas vezes no ícone para abrir a janela. Com o botão direito há **Abri
 
 ## O aviso de bloqueio
 
-Quando um programa tenta se conectar e não há regra para ele, aparece o aviso **Conexão bloqueada**. Ele mostra o programa, o caminho do arquivo e o que ele tentou (por exemplo, "conectar a 203.0.113.10 (TCP 443)"). Se o programa tentou várias vezes, o aviso mostra quantas. Se tentou destinos diferentes, mostra todos, por exemplo "Tentou: TCP 443, UDP 443, UDP 53." O assistente aberto por **Liberar…** parte da tentativa mais útil (a web vem antes do DNS) e oferece as outras como opções.
+Quando um programa tenta se conectar e não há regra para ele, aparece o aviso **Conexão bloqueada**. Ele mostra o programa, a descrição e a empresa que o próprio arquivo declara (por exemplo, "Background Task Host · Microsoft Corporation"), o caminho do arquivo e o que ele tentou (por exemplo, "conectar a 203.0.113.10 (TCP 443)"). Se o programa tentou várias vezes, o aviso mostra quantas.
+
+> **Atenção:** a descrição e a empresa são escritas por quem fez o programa e o atfw não as confere. Um programa malicioso pode se dizer "Microsoft". Na dúvida, olhe o caminho do arquivo: os programas do Windows ficam em `C:\Windows`. Se tentou destinos diferentes, mostra todos, por exemplo "Tentou: TCP 443, UDP 443, UDP 53." O assistente aberto por **Liberar…** parte da tentativa mais útil (a web vem antes do DNS) e oferece as outras como opções.
 
 Depois de liberar, os bloqueios desse programa que ocorreram antes da regra não geram outro aviso. Se o programa tentar um destino que a regra não cobre, aparece um aviso novo.
 
@@ -112,7 +114,7 @@ Os programas que receberam **Não liberar**. Eles continuam bloqueados e não ge
 
 ### Bloqueios
 
-O registro das conexões bloqueadas, agrupadas por programa e destino, com quantas vezes aconteceram e quando foi a última. Selecione uma linha e clique em **Permitir…** para criar uma regra a partir dela, ou em **Não liberar** para negar o programa. **Limpar registros** apaga o registro de bloqueios; as regras e os programas negados não mudam.
+O registro das conexões bloqueadas, agrupadas por programa e destino, com a descrição do programa, quantas vezes aconteceram e quando foi a última. Selecione uma linha e clique em **Permitir…** para criar uma regra a partir dela, ou em **Não liberar** para negar o programa. **Limpar registros** apaga o registro de bloqueios; as regras e os programas negados não mudam.
 
 ### Status
 

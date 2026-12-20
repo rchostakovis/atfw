@@ -67,7 +67,9 @@ Double-click the icon to open the window. Right-click it for **Open** and **Exit
 
 ## The block notice
 
-When a program tries to connect and there is no rule for it, the **Connection blocked** notice appears. It shows the program, the path of its file and what it tried to do (for example, "connect to 203.0.113.10 (TCP 443)"). If the program tried several times, the notice shows how many. If it tried different destinations, it shows all of them, for example "Tried: TCP 443, UDP 443, UDP 53." The wizard opened by **Allow…** starts from the most useful attempt (web comes before DNS) and offers the others as options.
+When a program tries to connect and there is no rule for it, the **Connection blocked** notice appears. It shows the program, the description and company the file itself declares (for example, "Background Task Host · Microsoft Corporation"), the path of its file and what it tried to do (for example, "connect to 203.0.113.10 (TCP 443)"). If the program tried several times, the notice shows how many.
+
+> **Warning:** the description and company are written by whoever made the program, and atfw doesn't check them. A malicious program can claim to be "Microsoft". When in doubt, look at the file path: Windows programs live in `C:\Windows`. If it tried different destinations, it shows all of them, for example "Tried: TCP 443, UDP 443, UDP 53." The wizard opened by **Allow…** starts from the most useful attempt (web comes before DNS) and offers the others as options.
 
 After you allow a program, its blocks that happened before the rule don't show another notice. If the program tries a destination the rule doesn't cover, a new notice appears.
 
@@ -112,7 +114,7 @@ The programs that got **Don't allow**. They stay blocked and show no notices. Th
 
 ### Blocks
 
-The log of blocked connections, grouped by program and destination, with how many times they happened and when the last one was. Select a line and click **Allow…** to create a rule from it, or **Don't allow** to deny the program. **Clear log** deletes the block log; rules and denied programs don't change.
+The log of blocked connections, grouped by program and destination, with the program's description, how many times they happened and when the last one was. Select a line and click **Allow…** to create a rule from it, or **Don't allow** to deny the program. **Clear log** deletes the block log; rules and denied programs don't change.
 
 ### Status
 

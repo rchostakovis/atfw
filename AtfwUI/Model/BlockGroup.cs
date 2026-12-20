@@ -20,6 +20,7 @@ public sealed class BlockGroup(BlockEventItem first) : INotifyPropertyChanged
 
     public string Program => Fmt.FileName(Last.AppPath);
     public string AppPath => Last.AppPath;
+    public string Description => Services.ProgramInfo.Describe(Last.AppPath);
     public string DirectionLabel => Fmt.DirectionLabel(Last.Direction);
     public string Protocol => Fmt.ProtocolName(Last.Protocol);
     public string Destination => Last.Direction == "in"

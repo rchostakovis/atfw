@@ -36,6 +36,7 @@
   <data name="Tab_Blocks" xml:space="preserve"><value>Blocks</value></data>
   <data name="Btn_AllowBlock" xml:space="preserve"><value>Allow…</value></data>
   <data name="Col_Destination" xml:space="preserve"><value>Destination</value></data>
+  <data name="Col_Description" xml:space="preserve"><value>Description</value></data>
   <data name="Col_Count" xml:space="preserve"><value>Times</value></data>
   <data name="Col_Last" xml:space="preserve"><value>Last</value></data>
   <data name="Col_Path" xml:space="preserve"><value>Path</value></data>
