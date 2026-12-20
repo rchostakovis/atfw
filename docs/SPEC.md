@@ -341,7 +341,7 @@ Telas mínimas da fase 1:
 
 - [x] WPF ou WinUI 3 na interface → **WPF**.
 - [x] Modelo de autorização do pipe → proposta da seção 8 adotada.
-- [ ] Lista final de tipos ICMPv6 (falta decidir o MLD: tipos 130–132 e 143). DHCP/DHCPv6: resolvido (regras por família de IP, validado em VM em 2026-12-19).
+- [x] Lista final de tipos ICMPv6 → **1, 2, 3, 4, 133–137**; o MLD (tipos 130–132 e 143) **fica bloqueado**, seguindo a regra geral: bloqueia tudo e o usuário libera (decidido em 2026-12-20). Quem precisar cria uma regra `icmpv6` com esses tipos. DHCP/DHCPv6: resolvido (regras por família de IP, validado em VM em 2026-12-19).
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
 - [x] Retenção do log de eventos → **últimos 100.000 eventos** (decidido em 2026-12-19); a FwUI tem o botão **Limpar registros** (aba Bloqueios, com UAC).
 - [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão**, pt-BR e espanhol; o usuário escolhe o idioma na aba Status. Implementado.

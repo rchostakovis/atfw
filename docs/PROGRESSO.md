@@ -66,7 +66,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 | Alvo mínimo | **Windows 10 1809** (`NTDDI_WIN10_RS5`) | exigido por `FwpmNetEventSubscribe4` |
 | Runtime C++ | **estático** (`/MT`, triplet `x64-windows-static`) | um `msvcp140.dll` antigo na VM derrubava o `fw.exe` (M3) |
 | vcpkg | clone git (`VCPKG_ROOT` ou `C:\vcpkg`) com `builtin-baseline` | o vcpkg do VS não é clone e o git da máquina tem erro de SSL |
-| Retenção de eventos | provisório: últimos 100.000 | SPEC 14 ainda em aberto |
+| Retenção de eventos | últimos 100.000; botão **Limpar registros** na FwUI | decisão de 2026-12-19 |
+| MLD do ICMPv6 (tipos 130–132, 143) | **bloqueado**; o usuário libera com uma regra `icmpv6` | bloqueia tudo e o usuário libera; decisão de 2026-12-20 |
 | Coleta de eventos da WFP | liga se estiver desligada e restaura ao parar | é uma opção global da máquina |
 
 ## Descobertas nos testes em VM
@@ -140,8 +141,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [x] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios — **fica assim** (decisão de
       2026-12-19).
 - [x] `fw test-run` depois de um `fw panic`: não mostra aviso ao sair (confirmado no teste da M7a).
-- [ ] Pontos em aberto da SPEC 14: lista final de ICMPv6, serviços sem SID próprio, retenção de eventos,
-      fase 2.
+- [x] **ICMPv6** (2026-12-20): a regra essencial fica nos tipos 1, 2, 3, 4, 133–137; o MLD (130–132 e 143)
+      fica bloqueado — bloqueia tudo e o usuário libera, criando uma regra `icmpv6` com esses tipos.
+- [ ] Pontos em aberto da SPEC 14: serviços sem SID próprio, fase 2.
 
 ## Histórico das sessões
 
