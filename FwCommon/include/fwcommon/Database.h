@@ -84,6 +84,10 @@ public:
 
     std::int64_t CountEvents() const;
 
+    // Apaga todos os bloqueios registrados e compacta o arquivo; devolve quantos eram. Os ids
+    // continuam crescendo (AUTOINCREMENT): quem acompanha por id não se perde.
+    std::int64_t ClearEvents();
+
     // Lista de programas negados ("Não liberar", SPEC 10). O caminho é normalizado com
     // ProgramKey. DenyProgram lança std::invalid_argument se o caminho ficar vazio e
     // devolve false se já estava na lista; UndenyProgram devolve false se não estava.

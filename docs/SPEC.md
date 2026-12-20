@@ -233,7 +233,7 @@ Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho
 
 - Nome: `\\.\pipe\FwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
-- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a).
+- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a), `clearEvents` (apaga o registro de bloqueios; exige administrador elevado, para um programa comum não apagar os próprios rastros).
 - **Programas negados (M6a):** `denyProgram`/`undenyProgram` **não** exigem elevação (só mudam avisos). Cada bloqueio enviado traz `denied: true/false`. Criar ou ativar uma regra para um programa negado o tira da lista (`undenied` na resposta).
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
 - **O cliente confere o servidor** (2026-12-19): o serviço cria o pipe com `FILE_FLAG_FIRST_PIPE_INSTANCE`, mas com ele parado (ou no boot, antes dele) outro programa pode criar `\\.\pipe\FwService` primeiro. Por isso o `fw.exe` e a FwUI, ao conectar, comparam o processo do servidor (`GetNamedPipeServerProcessId`) com o do serviço segundo o gerenciador de serviços (`QueryServiceStatusEx`, que qualquer usuário pode consultar); diferentes = conexão recusada (código `untrusted`) sem enviar nada. Com `ATFW_PIPE` (pipe de teste, serviço em modo console) a conferência é pulada.
@@ -341,9 +341,9 @@ Telas mínimas da fase 1:
 
 - [x] WPF ou WinUI 3 na interface → **WPF**.
 - [x] Modelo de autorização do pipe → proposta da seção 8 adotada.
-- [ ] Lista final de tipos ICMPv6 e tratamento de DHCP/DHCPv6 (validar em VM).
+- [ ] Lista final de tipos ICMPv6 (falta decidir o MLD: tipos 130–132 e 143). DHCP/DHCPv6: resolvido (regras por família de IP, validado em VM em 2026-12-19).
 - [ ] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token.
-- [ ] Retenção do log de eventos (dias / tamanho máximo). *Provisório: últimos 100.000 eventos.*
-- [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão** e pt-BR como tradução; o usuário escolhe o idioma numa **opção da interface**. Ainda não implementado (pendência da FwUI).
+- [x] Retenção do log de eventos → **últimos 100.000 eventos** (decidido em 2026-12-19); a FwUI tem o botão **Limpar registros** (aba Bloqueios, com UAC).
+- [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão**, pt-BR e espanhol; o usuário escolhe o idioma na aba Status. Implementado.
 - [x] "Não liberar" → **para sempre** (lista de programas negados no banco); pela interface o usuário pode liberar depois.
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.

@@ -543,6 +543,17 @@ void TestEvents() {
     CHECK(recent.back().filterId == 68064);
     CHECK(db.LoadEventsAfter(4, 100).size() == 1);
     CHECK(db.LoadEventsAfter(0, 2).size() == 2);
+
+    // Limpar: apaga tudo, e os ids continuam de onde estavam (quem acompanha por id não se perde).
+    CHECK(db.ClearEvents() == 5);
+    CHECK(db.CountEvents() == 0);
+    CHECK(db.LoadRecentEvents(10).empty());
+    fw::BlockEvent next;
+    next.time = L"2026-12-13T23:30:00.000Z";
+    next.protocol = 6;
+    CHECK(db.InsertEvent(next) == 6);
+    CHECK(db.LoadEventsAfter(5, 10).size() == 1);
+    CHECK(db.ClearEvents() == 1);
 }
 
 void TestEventHelpers() {
@@ -698,6 +709,7 @@ void TestProtocolJson() {
     CHECK(eb.protocol == 17 && eb.remotePort == 53 && eb.filterId == 99);
 
     CHECK(fw::IsMutatingCommand("addRule") && !fw::IsMutatingCommand("listRules"));
+    CHECK(fw::IsMutatingCommand("clearEvents"));  // apagar o registro exige administrador
     CHECK(!eb.denied);
     e.denied = true;
     CHECK(fw::EventFromJson(fw::Json::parse(fw::ToJson(e).dump())).denied);
@@ -724,6 +736,9 @@ void TestCore() {
     CHECK(ErrorCode([&] { core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, false); }) ==
           "forbidden");
     CHECK(ErrorCode([&] { core.Handle("deleteRule", {{"id", 1}}, false); }) == "forbidden");
+    CHECK(ErrorCode([&] { core.Handle("clearEvents", Json::object(), false); }) == "forbidden");
+    CHECK(core.Handle("clearEvents", Json::object(), true)["deleted"] == 0);
+    CHECK(core.Handle("status", Json::object(), false)["events"] == 0);
 
     // Ativar regra do catálogo.
     Json r = core.Handle("setRuleEnabled", {{"id", 11}, {"enabled", true}}, true);

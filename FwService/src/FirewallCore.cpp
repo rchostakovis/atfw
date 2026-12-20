@@ -348,6 +348,9 @@ fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool
         if (cmd == "listEvents") {
             return ListEvents(args);
         }
+        if (cmd == "clearEvents") {
+            return ClearEvents();
+        }
         if (cmd == "listDenied") {
             return ListDenied();
         }
@@ -739,6 +742,13 @@ static std::wstring RequirePath(const fw::Json& args) {
         throw RequestError("invalid", "invalid program path");
     }
     return key;
+}
+
+fw::Json FirewallCore::ClearEvents() {
+    std::lock_guard lock(mutex_);
+    const std::int64_t deleted = db_->ClearEvents();
+    Log(L"block log cleared: {} events deleted", deleted);
+    return {{"deleted", deleted}};
 }
 
 fw::Json FirewallCore::ListDenied() {

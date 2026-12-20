@@ -90,6 +90,7 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
                         <Button Content="{l:Tr Btn_AllowBlock}" Click="OnAllowBlock" />
                         <Button Content="{l:Tr Btn_DontAllow}" Click="OnDenyBlock" />
+                        <Button Content="{l:Tr Btn_ClearBlocks}" Click="OnClearBlocks" />
                         <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />
                     </StackPanel>
                     <DataGrid x:Name="BlocksGrid" MouseDoubleClick="OnAllowBlock">

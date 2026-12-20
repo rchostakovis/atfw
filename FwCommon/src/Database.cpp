@@ -468,6 +468,14 @@ std::int64_t Database::CountEvents() const {
     return s.Int(0);
 }
 
+std::int64_t Database::ClearEvents() {
+    const std::int64_t count = CountEvents();
+    Exec("DELETE FROM events;");
+    insertsSincePrune_ = 0;
+    Exec("VACUUM;");  // devolve o espaço ao disco
+    return count;
+}
+
 std::vector<Rule> Database::LoadRules(bool enabledOnly) const {
     return QueryRules(enabledOnly ? "enabled = 1 AND ?1 = ?1" : "?1 = ?1", 0);
 }

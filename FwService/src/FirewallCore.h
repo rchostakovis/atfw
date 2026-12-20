@@ -111,6 +111,7 @@ private:
     fw::Json UpdateRule(const fw::Json& args);
     fw::Json DeleteRule(const fw::Json& args);
     fw::Json ListEvents(const fw::Json& args);
+    fw::Json ClearEvents();
     fw::Json ListDenied();
     fw::Json DenyProgram(const fw::Json& args);
     fw::Json UndenyProgram(const fw::Json& args);

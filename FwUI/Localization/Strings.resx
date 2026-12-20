@@ -62,6 +62,9 @@
   <data name="Msg_BuiltinToggleOnly" xml:space="preserve"><value>Rules that come with the firewall can only be enabled or disabled.</value></data>
   <data name="Msg_BuiltinNoDelete" xml:space="preserve"><value>Rules that come with the firewall cannot be deleted; disable them instead.</value></data>
   <data name="Msg_DeleteRule" xml:space="preserve"><value>Delete the rule "{0}"?</value></data>
+  <data name="Btn_ClearBlocks" xml:space="preserve"><value>Clear log</value></data>
+  <data name="Msg_ClearBlocks" xml:space="preserve"><value>Delete all recorded blocks from the database? This cannot be undone. Rules and denied programs are not changed.</value></data>
+  <data name="Msg_BlocksCleared" xml:space="preserve"><value>Block log cleared.</value></data>
   <data name="Msg_Undenied" xml:space="preserve"><value>Removed from the list: the next block will raise a notice again.</value></data>
   <data name="Msg_UnknownProgramCantDeny" xml:space="preserve"><value>Unknown program: it cannot be denied.</value></data>
   <data name="Msg_Denied" xml:space="preserve"><value>{0} denied: it stays blocked and no longer raises a notice.</value></data>

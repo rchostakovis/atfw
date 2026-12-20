@@ -62,6 +62,9 @@
   <data name="Msg_BuiltinToggleOnly" xml:space="preserve"><value>Las reglas que vienen con el firewall solo se pueden activar o desactivar.</value></data>
   <data name="Msg_BuiltinNoDelete" xml:space="preserve"><value>Las reglas que vienen con el firewall no se pueden eliminar; desactívelas.</value></data>
   <data name="Msg_DeleteRule" xml:space="preserve"><value>¿Eliminar la regla "{0}"?</value></data>
+  <data name="Btn_ClearBlocks" xml:space="preserve"><value>Borrar registros</value></data>
+  <data name="Msg_ClearBlocks" xml:space="preserve"><value>¿Borrar de la base de datos todos los bloqueos registrados? No se puede deshacer. Las reglas y los programas denegados no cambian.</value></data>
+  <data name="Msg_BlocksCleared" xml:space="preserve"><value>Registros de bloqueo borrados.</value></data>
   <data name="Msg_Undenied" xml:space="preserve"><value>Quitado de la lista: el próximo bloqueo volverá a generar un aviso.</value></data>
   <data name="Msg_UnknownProgramCantDeny" xml:space="preserve"><value>Programa desconocido: no se puede denegar.</value></data>
   <data name="Msg_Denied" xml:space="preserve"><value>{0} denegado: sigue bloqueado y ya no genera avisos.</value></data>

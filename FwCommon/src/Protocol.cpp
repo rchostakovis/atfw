@@ -68,7 +68,7 @@ bool PipeNameOverridden() {
 
 bool IsMutatingCommand(const std::string& cmd) {
     return cmd == "setRuleEnabled" || cmd == "addRule" || cmd == "updateRule" ||
-           cmd == "deleteRule";
+           cmd == "deleteRule" || cmd == "clearEvents";
 }
 
 Json ToJson(const Rule& r) {

@@ -62,6 +62,9 @@
   <data name="Msg_BuiltinToggleOnly" xml:space="preserve"><value>Regras que vêm com o firewall só podem ser ativadas ou desativadas.</value></data>
   <data name="Msg_BuiltinNoDelete" xml:space="preserve"><value>Regras que vêm com o firewall não podem ser excluídas; desative-as.</value></data>
   <data name="Msg_DeleteRule" xml:space="preserve"><value>Excluir a regra "{0}"?</value></data>
+  <data name="Btn_ClearBlocks" xml:space="preserve"><value>Limpar registros</value></data>
+  <data name="Msg_ClearBlocks" xml:space="preserve"><value>Apagar do banco todos os bloqueios registrados? Isso não pode ser desfeito. As regras e os programas negados não mudam.</value></data>
+  <data name="Msg_BlocksCleared" xml:space="preserve"><value>Registros de bloqueio apagados.</value></data>
   <data name="Msg_Undenied" xml:space="preserve"><value>Removido da lista: o próximo bloqueio volta a gerar aviso.</value></data>
   <data name="Msg_UnknownProgramCantDeny" xml:space="preserve"><value>Programa desconhecido: não dá para negar.</value></data>
   <data name="Msg_Denied" xml:space="preserve"><value>{0} negado: continua bloqueado e não gera mais aviso.</value></data>

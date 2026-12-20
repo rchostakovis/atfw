@@ -310,6 +310,21 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Apaga todos os bloqueios registrados no banco (exige administrador: UAC).</summary>
+    private async void OnClearBlocks(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, Loc.T("Msg_ClearBlocks"), "Firewall",
+                            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        if (await Elevation.ApplyAsync(Elevation.Request("clearEvents", new JsonObject())))
+        {
+            await LoadBlocksAsync();
+            StatusText.Text = Loc.T("Msg_BlocksCleared");
+        }
+    }
+
     // --- Status -------------------------------------------------------------------
 
     private async Task LoadStatusAsync()

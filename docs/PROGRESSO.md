@@ -35,7 +35,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (400 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (410 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -134,7 +134,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       `warningItems` (código + parâmetros) e erros por `key`/`args`, com o texto em inglês como reserva
       (`FwUI/Localization/ServiceText.cs`, SPEC 8). O `fw.exe` segue em inglês. Conferido na VM: regras de fábrica em
       português e espanhol; aviso de executável alterado em português (com serviço antigo, cai no inglês).
-- [ ] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios.
+- [x] **Retenção do registro de bloqueios** (2026-12-19): fica em 100.000 eventos; novo comando `clearEvents`
+      (exige administrador) e botão **Limpar registros** na aba Bloqueios da FwUI (apaga e compacta o banco). Conferido
+      na VM: aba vazia e `Blocks logged: 0`.
+- [x] FwUI: aviso só para saída; bloqueios de entrada só na aba Bloqueios — **fica assim** (decisão de
+      2026-12-19).
 - [x] `fw test-run` depois de um `fw panic`: não mostra aviso ao sair (confirmado no teste da M7a).
 - [ ] Pontos em aberto da SPEC 14: lista final de ICMPv6, serviços sem SID próprio, retenção de eventos,
       fase 2.
