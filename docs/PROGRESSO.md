@@ -166,6 +166,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       no menu Iniciar e "Manual do usuário" na AtfwUI (menu da bandeja e aba Status). Em aberto: assinatura
       digital, AtfwUI autocontida ou não, build das versões. Requisitos e decisões em aberto em
       [DISTRIBUICAO.md](DISTRIBUICAO.md).
+- [x] **Avisos menos repetitivos** (2026-12-20, conferido na VM com o Edge): o Edge sem regra gerava
+      vários avisos, e outros depois de liberar. Agora: (1) depois de uma regra para o programa, os bloqueios
+      dele anteriores à regra (na fila ou atrasados) são descartados; (2) o aviso junta as tentativas
+      distintas e o assistente parte da mais útil (web antes de DNS), com "Também liberar DNS (UDP 53)" à
+      parte; (3) destinos multicast/broadcast (mDNS, SSDP, LLMNR) não geram aviso (continuam bloqueados).
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 

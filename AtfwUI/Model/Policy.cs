@@ -1,4 +1,6 @@
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using AtfwUI.Localization;
 
 namespace AtfwUI.Model;
@@ -15,7 +17,9 @@ public static class Policy
 {
     /// <summary>
     /// Bloqueio que gera o aviso "Liberar / Não liberar": só saída, programa conhecido, não
-    /// negado, e não System nem svchost.exe (decidido em 2026-12-19).
+    /// negado, e não System nem svchost.exe (decidido em 2026-12-19). Destino multicast ou
+    /// broadcast (descoberta na rede local: mDNS, SSDP, LLMNR) também não gera aviso: continua
+    /// bloqueado e aparece na aba Bloqueios (decidido em 2026-12-20).
     /// </summary>
     public static bool ShouldNotify(BlockEventItem e)
     {
@@ -27,8 +31,59 @@ public static class Policy
         {
             return false;
         }
+        if (IsMulticastOrBroadcast(e.RemoteAddress))
+        {
+            return false;
+        }
         return !Path.GetFileName(e.AppPath).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>IPv4 224.0.0.0/4 ou 255.255.255.255; IPv6 ff00::/8.</summary>
+    public static bool IsMulticastOrBroadcast(string address)
+    {
+        if (!IPAddress.TryParse(address, out var ip))
+        {
+            return false;
+        }
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return ip.IsIPv6Multicast;
+        }
+        var b = ip.GetAddressBytes();
+        return b[0] is >= 224 and <= 239 || b.All(x => x == 255);
+    }
+
+    /// <summary>
+    /// Das tentativas bloqueadas de um programa, a que dá a melhor sugestão: web primeiro, DNS
+    /// por último. Um navegador tenta DNS, TCP 443 e UDP 443 quase ao mesmo tempo, e a regra
+    /// útil é a web, não a do último bloqueio que chegou.
+    /// </summary>
+    public static BlockEventItem Primary(IReadOnlyList<BlockEventItem> attempts) =>
+        attempts.OrderBy(Rank).ThenBy(e => e.RemotePort).First();
+
+    /// <summary>Tentativas distintas, para o aviso e o assistente: "TCP 443, UDP 443, UDP 53".</summary>
+    public static string Summary(IEnumerable<BlockEventItem> attempts) =>
+        string.Join(", ", attempts.OrderBy(Rank).ThenBy(e => e.RemotePort).Select(Short).Distinct());
+
+    public static bool IsDns(BlockEventItem e) => e.Protocol is 6 or 17 && e.RemotePort == 53;
+
+    private static string Short(BlockEventItem e) =>
+        e.IsIcmp || e.RemotePort == 0 ? Fmt.ProtocolName(e.Protocol) : $"{Fmt.ProtocolName(e.Protocol)} {e.RemotePort}";
+
+    private static int Rank(BlockEventItem e) => (e.Protocol, e.RemotePort) switch
+    {
+        (6, 80 or 443) or (17, 443) => 0,
+        (6, 21 or 22 or 465 or 587 or 993 or 995) => 1,
+        (6 or 17, 53) => 4,
+        (6, _) => 2,
+        (17, _) => 3,
+        (1 or 58, _) => 5,
+        _ => 6,
+    };
 
     public static Suggestion For(BlockEventItem e)
     {

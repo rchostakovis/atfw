@@ -46,7 +46,7 @@ Assim que a instalação termina, tudo fica bloqueado. Para voltar a usar a rede
 
 1. Abra o navegador e tente abrir um site.
 2. Aparece o aviso **Conexão bloqueada** no canto da tela, com o nome do programa e o que ele tentou fazer.
-3. Clique em **Liberar…**. Abre o assistente de regra, já preenchido com uma sugestão. Para um navegador: TCP, portas 80 e 443, e a opção **Também liberar UDP 443 (HTTP/3, QUIC)** marcada.
+3. Clique em **Liberar…**. Abre o assistente de regra, já preenchido com uma sugestão. Para um navegador: TCP, portas 80 e 443, e a opção **Também liberar UDP 443 (HTTP/3, QUIC)** marcada. Se o navegador também tentou consultar o DNS direto, aparece marcada a opção **Também liberar DNS (UDP 53)**.
 4. Clique em **Liberar** e confirme o pedido de permissão do Windows (UAC).
 5. Recarregue a página.
 
@@ -67,7 +67,9 @@ Clique duas vezes no ícone para abrir a janela. Com o botão direito há **Abri
 
 ## O aviso de bloqueio
 
-Quando um programa tenta se conectar e não há regra para ele, aparece o aviso **Conexão bloqueada**. Ele mostra o programa, o caminho do arquivo e o que ele tentou (por exemplo, "conectar a 203.0.113.10 (TCP 443)"). Se o programa tentou várias vezes, o aviso mostra quantas.
+Quando um programa tenta se conectar e não há regra para ele, aparece o aviso **Conexão bloqueada**. Ele mostra o programa, o caminho do arquivo e o que ele tentou (por exemplo, "conectar a 203.0.113.10 (TCP 443)"). Se o programa tentou várias vezes, o aviso mostra quantas. Se tentou destinos diferentes, mostra todos, por exemplo "Tentou: TCP 443, UDP 443, UDP 53." O assistente aberto por **Liberar…** parte da tentativa mais útil (a web vem antes do DNS) e oferece as outras como opções.
+
+Depois de liberar, os bloqueios desse programa que ocorreram antes da regra não geram outro aviso. Se o programa tentar um destino que a regra não cobre, aparece um aviso novo.
 
 | Botão | O que faz |
 |---|---|
@@ -81,7 +83,8 @@ Nem todo bloqueio gera aviso. Não geram:
 
 - conexões de **entrada** (vindas da rede);
 - **serviços do Windows** que rodam dentro do `svchost.exe` e o processo **System**: veja [Serviços do Windows](#serviços-do-windows);
-- programas da lista **Programas negados**.
+- programas da lista **Programas negados**;
+- conexões para endereços de **multicast ou broadcast** (descoberta de aparelhos na rede local, como mDNS, SSDP e LLMNR). Elas continuam bloqueadas; só não geram aviso.
 
 Todos os bloqueios, com ou sem aviso, aparecem na aba **Bloqueios**. Para desligar os avisos, desmarque **Mostrar avisos de bloqueio** na aba **Status**.
 

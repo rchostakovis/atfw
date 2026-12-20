@@ -46,7 +46,7 @@ As soon as the installation finishes, everything is blocked. To use the network 
 
 1. Open your web browser and try to open a website.
 2. The **Connection blocked** notice appears in the corner of the screen, with the name of the program and what it tried to do.
-3. Click **Allow…**. The rule wizard opens, already filled in with a suggestion. For a browser: TCP, ports 80 and 443, with **Also allow UDP 443 (HTTP/3, QUIC)** checked.
+3. Click **Allow…**. The rule wizard opens, already filled in with a suggestion. For a browser: TCP, ports 80 and 443, with **Also allow UDP 443 (HTTP/3, QUIC)** checked. If the browser also tried to query DNS directly, **Also allow DNS (UDP 53)** is shown, checked.
 4. Click **Allow** and confirm the Windows permission prompt (UAC).
 5. Reload the page.
 
@@ -67,7 +67,9 @@ Double-click the icon to open the window. Right-click it for **Open** and **Exit
 
 ## The block notice
 
-When a program tries to connect and there is no rule for it, the **Connection blocked** notice appears. It shows the program, the path of its file and what it tried to do (for example, "connect to 203.0.113.10 (TCP 443)"). If the program tried several times, the notice shows how many.
+When a program tries to connect and there is no rule for it, the **Connection blocked** notice appears. It shows the program, the path of its file and what it tried to do (for example, "connect to 203.0.113.10 (TCP 443)"). If the program tried several times, the notice shows how many. If it tried different destinations, it shows all of them, for example "Tried: TCP 443, UDP 443, UDP 53." The wizard opened by **Allow…** starts from the most useful attempt (web comes before DNS) and offers the others as options.
+
+After you allow a program, its blocks that happened before the rule don't show another notice. If the program tries a destination the rule doesn't cover, a new notice appears.
 
 | Button | What it does |
 |---|---|
@@ -81,7 +83,8 @@ Not every block shows a notice. These don't:
 
 - **inbound** connections (coming from the network);
 - **Windows services** running inside `svchost.exe`, and the **System** process: see [Windows services](#windows-services);
-- programs in the **Denied programs** list.
+- programs in the **Denied programs** list;
+- connections to **multicast or broadcast** addresses (discovery of devices on the local network, such as mDNS, SSDP and LLMNR). They stay blocked; they just don't show a notice.
 
 Every block, with or without a notice, appears in the **Blocks** tab. To turn notices off, clear **Show block notices** in the **Status** tab.
 

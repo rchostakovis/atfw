@@ -32,7 +32,10 @@ public partial class NotificationWindow : Window
         var e = notice.Last;
         ProgramName.Text = Fmt.FileName(e.AppPath);
         ProgramPath.Text = e.AppPath;
-        Details.Text = Loc.T("Notice_Tried", e.Attempt) +
+        // Uma tentativa: "Tentou conectar a 1.2.3.4:443 (TCP)."; várias: "Tentou: TCP 443, UDP 53."
+        var attempts = notice.Attempts;
+        Details.Text = (attempts.Count > 1 ? Loc.T("Notice_TriedMany", Policy.Summary(attempts))
+                                           : Loc.T("Notice_Tried", e.Attempt)) +
                        (notice.Count > 1 ? "\n" + Loc.T("Notice_Attempts", notice.Count) : "");
         Queue.Text = waiting > 0 ? Loc.T("Notice_Waiting", waiting) : "";
         if (!IsVisible)

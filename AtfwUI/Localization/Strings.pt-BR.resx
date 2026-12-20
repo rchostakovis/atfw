@@ -100,6 +100,7 @@
   <data name="Sugg_Network" xml:space="preserve"><value>rede</value></data>
   <data name="Notice_Title" xml:space="preserve"><value>Conexão bloqueada</value></data>
   <data name="Notice_Tried" xml:space="preserve"><value>Tentou {0}.</value></data>
+  <data name="Notice_TriedMany" xml:space="preserve"><value>Tentou: {0}.</value></data>
   <data name="Notice_Attempts" xml:space="preserve"><value>{0} tentativas bloqueadas.</value></data>
   <data name="Notice_Waiting" xml:space="preserve"><value>+{0} aguardando</value></data>
   <data name="Wiz_Title" xml:space="preserve"><value>Regra do firewall</value></data>
@@ -121,6 +122,7 @@
   <data name="Wiz_LocalPorts" xml:space="preserve"><value>Portas locais:</value></data>
   <data name="Wiz_RemoteAddresses" xml:space="preserve"><value>Endereços remotos:</value></data>
   <data name="Wiz_Quic" xml:space="preserve"><value>Também liberar UDP 443 (HTTP/3, QUIC): cria uma segunda regra</value></data>
+  <data name="Wiz_Dns" xml:space="preserve"><value>Também liberar DNS (UDP 53): o programa consulta servidores DNS direto; cria outra regra</value></data>
   <data name="Wiz_FormatHelp" xml:space="preserve"><value>Portas: 443 | 80, 443 | 1024-65535; vazio = qualquer. Endereços: 10.0.0.0/8, 192.168.1.10; vazio = qualquer.</value></data>
   <data name="Wiz_Allow" xml:space="preserve"><value>Liberar</value></data>
   <data name="Wiz_Save" xml:space="preserve"><value>Salvar</value></data>
@@ -129,6 +131,7 @@
   <data name="Wiz_NewIntro" xml:space="preserve"><value>Libere um programa para usar a rede. Só o que estiver nesta regra passa.</value></data>
   <data name="Wiz_AllowTitle" xml:space="preserve"><value>Liberar programa</value></data>
   <data name="Wiz_FromEventIntro" xml:space="preserve"><value>{0} foi bloqueado: {1}.&#10;Confira a sugestão abaixo e clique em Liberar.</value></data>
+  <data name="Wiz_FromAttemptsIntro" xml:space="preserve"><value>{0} foi bloqueado ao tentar: {1}.&#10;Confira a sugestão abaixo e clique em Liberar.</value></data>
   <data name="Wiz_SvchostIntro" xml:space="preserve"><value>O bloqueio veio de um serviço do Windows (svchost.exe): informe o nome do serviço.</value></data>
   <data name="Wiz_EditTitle" xml:space="preserve"><value>Alterar regra</value></data>
   <data name="Wiz_EditIntro" xml:space="preserve"><value>Alterando a regra {0}.</value></data>

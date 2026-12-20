@@ -72,6 +72,8 @@
 
         <CheckBox x:Name="QuicBox" Margin="130,6,0,0" IsChecked="True"
                   Content="{l:Tr Wiz_Quic}" />
+        <CheckBox x:Name="DnsBox" Margin="130,6,0,0" IsChecked="True" Visibility="Collapsed"
+                  Content="{l:Tr Wiz_Dns}" />
         <TextBlock Margin="130,6,0,0" Foreground="Gray" TextWrapping="Wrap" FontSize="11"
                    Text="{l:Tr Wiz_FormatHelp}" />
         <TextBlock x:Name="WarningText" Margin="0,10,0,0" Foreground="#B35C00" TextWrapping="Wrap" />

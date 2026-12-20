@@ -215,6 +215,7 @@ public partial class MainWindow : Window
         // Criar a regra tira o programa da lista (o serviço faz isso).
         if (Owned(RuleWizard.ForProgram(denied.Path, last)).ShowDialog() == true)
         {
+            _app.Notifier.OnRuleSaved(denied.Path);
             await RefreshCurrentAsync();
         }
     }
@@ -290,6 +291,7 @@ public partial class MainWindow : Window
     {
         if (SelectedBlock() is { } block && Owned(RuleWizard.FromEvent(block.Last)).ShowDialog() == true)
         {
+            _app.Notifier.OnRuleSaved(block.AppPath);
             await RefreshCurrentAsync();
         }
     }

@@ -16,6 +16,7 @@ public partial class RuleWizard : Window
 {
     private readonly RuleItem? _editing;
     private bool _loading = true;
+    private bool _offerDns;  // o programa também tentou DNS direto (UDP 53)
 
     private RuleWizard(RuleItem? editing)
     {
@@ -37,11 +38,21 @@ public partial class RuleWizard : Window
     }
 
     /// <summary>Liberar o programa de um bloqueio, com a sugestão de portas (SPEC 7.2).</summary>
-    public static RuleWizard FromEvent(BlockEventItem e)
+    public static RuleWizard FromEvent(BlockEventItem e) => FromAttempts([e]);
+
+    /// <summary>
+    /// Liberar um programa a partir das tentativas bloqueadas: a sugestão vem da tentativa
+    /// principal (web antes de DNS, Policy.Primary), e o DNS direto vira uma opção à parte.
+    /// </summary>
+    public static RuleWizard FromAttempts(IReadOnlyList<BlockEventItem> attempts)
     {
+        var e = Policy.Primary(attempts);
         var w = new RuleWizard(null) { Title = Loc.T("Wiz_AllowTitle") };
         var s = Policy.For(e);
-        w.Intro.Text = Loc.T("Wiz_FromEventIntro", Fmt.FileName(e.AppPath), e.What);
+        w.Intro.Text = attempts.Count > 1
+            ? Loc.T("Wiz_FromAttemptsIntro", Fmt.FileName(e.AppPath), Policy.Summary(attempts))
+            : Loc.T("Wiz_FromEventIntro", Fmt.FileName(e.AppPath), e.What);
+        w._offerDns = !Policy.IsDns(e) && attempts.Any(a => a.Direction == "out" && a.Protocol == 17 && a.RemotePort == 53);
         if (e.AppPath.Length > 0 && !e.AppPath.Equals("System", StringComparison.OrdinalIgnoreCase))
         {
             if (Path.GetFileName(e.AppPath).Equals("svchost.exe", StringComparison.OrdinalIgnoreCase))
@@ -166,6 +177,11 @@ public partial class RuleWizard : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
 
+        DnsBox.Visibility = _offerDns && _editing is null && SelectedTag(DirectionBox) == "out" &&
+                            protocol is "tcp" or "udp" or "tcp_udp" && !(protocol != "tcp" && ports.Contains("53"))
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         var warnings = new List<string>();
         if (AnyRadio.IsChecked == true)
         {
@@ -262,6 +278,16 @@ public partial class RuleWizard : Window
                 quic["remotePorts"] = "443";
                 quic["localPorts"] = "";
                 requests.Add(Elevation.Request("addRule", new JsonObject { ["rule"] = quic }));
+            }
+            if (DnsBox.Visibility == Visibility.Visible && DnsBox.IsChecked == true)
+            {
+                var dns = rule.DeepClone().AsObject();
+                dns["name"] = rule["name"]!.GetValue<string>() + " (DNS)";
+                dns["protocol"] = "udp";
+                dns["remotePorts"] = "53";
+                dns["localPorts"] = "";
+                dns["remoteAddresses"] = "";
+                requests.Add(Elevation.Request("addRule", new JsonObject { ["rule"] = dns }));
             }
         }
 

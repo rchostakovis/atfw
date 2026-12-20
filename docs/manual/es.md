@@ -46,7 +46,7 @@ En cuanto termina la instalación, todo queda bloqueado. Para volver a usar la r
 
 1. Abra el navegador e intente abrir un sitio web.
 2. Aparece el aviso **Conexión bloqueada** en la esquina de la pantalla, con el nombre del programa y lo que intentó hacer.
-3. Haga clic en **Permitir…**. Se abre el asistente de reglas, ya completado con una sugerencia. Para un navegador: TCP, puertos 80 y 443, con **Permitir también UDP 443 (HTTP/3, QUIC)** marcado.
+3. Haga clic en **Permitir…**. Se abre el asistente de reglas, ya completado con una sugerencia. Para un navegador: TCP, puertos 80 y 443, con **Permitir también UDP 443 (HTTP/3, QUIC)** marcado. Si el navegador también intentó consultar el DNS directamente, aparece marcada la opción **Permitir también DNS (UDP 53)**.
 4. Haga clic en **Permitir** y confirme la solicitud de permiso de Windows (UAC).
 5. Vuelva a cargar la página.
 
@@ -67,7 +67,9 @@ Haga doble clic en el icono para abrir la ventana. Con el botón derecho están 
 
 ## El aviso de bloqueo
 
-Cuando un programa intenta conectarse y no hay una regla para él, aparece el aviso **Conexión bloqueada**. Muestra el programa, la ruta de su archivo y lo que intentó hacer (por ejemplo, "conectarse a 203.0.113.10 (TCP 443)"). Si el programa lo intentó varias veces, el aviso indica cuántas.
+Cuando un programa intenta conectarse y no hay una regla para él, aparece el aviso **Conexión bloqueada**. Muestra el programa, la ruta de su archivo y lo que intentó hacer (por ejemplo, "conectarse a 203.0.113.10 (TCP 443)"). Si el programa lo intentó varias veces, el aviso indica cuántas. Si intentó destinos diferentes, los muestra todos, por ejemplo "Intentó: TCP 443, UDP 443, UDP 53." El asistente que abre **Permitir…** parte del intento más útil (la web va antes que el DNS) y ofrece los demás como opciones.
+
+Después de permitir un programa, sus bloqueos ocurridos antes de la regla no muestran otro aviso. Si el programa intenta un destino que la regla no cubre, aparece un aviso nuevo.
 
 | Botón | Qué hace |
 |---|---|
@@ -81,7 +83,8 @@ No todos los bloqueos muestran aviso. No lo muestran:
 
 - las conexiones de **entrada** (que llegan desde la red);
 - los **servicios de Windows** que se ejecutan dentro de `svchost.exe` y el proceso **System**: consulte [Servicios de Windows](#servicios-de-windows);
-- los programas de la lista **Programas denegados**.
+- los programas de la lista **Programas denegados**;
+- las conexiones a direcciones de **multicast o broadcast** (descubrimiento de dispositivos en la red local, como mDNS, SSDP y LLMNR). Siguen bloqueadas; solo no muestran aviso.
 
 Todos los bloqueos, con o sin aviso, aparecen en la pestaña **Bloqueos**. Para desactivar los avisos, desmarque **Mostrar avisos de bloqueo** en la pestaña **Estado**.
 

@@ -100,6 +100,7 @@
   <data name="Sugg_Network" xml:space="preserve"><value>red</value></data>
   <data name="Notice_Title" xml:space="preserve"><value>Conexión bloqueada</value></data>
   <data name="Notice_Tried" xml:space="preserve"><value>Intentó {0}.</value></data>
+  <data name="Notice_TriedMany" xml:space="preserve"><value>Intentó: {0}.</value></data>
   <data name="Notice_Attempts" xml:space="preserve"><value>{0} intentos bloqueados.</value></data>
   <data name="Notice_Waiting" xml:space="preserve"><value>+{0} en espera</value></data>
   <data name="Wiz_Title" xml:space="preserve"><value>Regla del firewall</value></data>
@@ -121,6 +122,7 @@
   <data name="Wiz_LocalPorts" xml:space="preserve"><value>Puertos locales:</value></data>
   <data name="Wiz_RemoteAddresses" xml:space="preserve"><value>Direcciones remotas:</value></data>
   <data name="Wiz_Quic" xml:space="preserve"><value>Permitir también UDP 443 (HTTP/3, QUIC): crea una segunda regla</value></data>
+  <data name="Wiz_Dns" xml:space="preserve"><value>Permitir también DNS (UDP 53): el programa consulta servidores DNS directamente; crea otra regla</value></data>
   <data name="Wiz_FormatHelp" xml:space="preserve"><value>Puertos: 443 | 80, 443 | 1024-65535; vacío = cualquiera. Direcciones: 10.0.0.0/8, 192.168.1.10; vacío = cualquiera.</value></data>
   <data name="Wiz_Allow" xml:space="preserve"><value>Permitir</value></data>
   <data name="Wiz_Save" xml:space="preserve"><value>Guardar</value></data>
@@ -129,6 +131,7 @@
   <data name="Wiz_NewIntro" xml:space="preserve"><value>Permita que un programa use la red. Solo pasa lo que esté en esta regla.</value></data>
   <data name="Wiz_AllowTitle" xml:space="preserve"><value>Permitir programa</value></data>
   <data name="Wiz_FromEventIntro" xml:space="preserve"><value>{0} fue bloqueado: {1}.&#10;Revise la sugerencia de abajo y haga clic en Permitir.</value></data>
+  <data name="Wiz_FromAttemptsIntro" xml:space="preserve"><value>{0} fue bloqueado al intentar: {1}.&#10;Revise la sugerencia de abajo y haga clic en Permitir.</value></data>
   <data name="Wiz_SvchostIntro" xml:space="preserve"><value>El bloqueo vino de un servicio de Windows (svchost.exe): indique el nombre del servicio.</value></data>
   <data name="Wiz_EditTitle" xml:space="preserve"><value>Modificar regla</value></data>
   <data name="Wiz_EditIntro" xml:space="preserve"><value>Modificando la regla {0}.</value></data>

@@ -7,17 +7,31 @@ using AtfwUI.Windows;
 
 namespace AtfwUI;
 
-/// <summary>Programa aguardando decisão: o último bloqueio e quantos houve.</summary>
-public sealed class PendingNotice(string key, BlockEventItem first)
+/// <summary>
+/// Programa aguardando decisão: o último bloqueio, quantos houve e as tentativas distintas
+/// (protocolo e porta remota), para o aviso e o assistente mostrarem tudo o que ele tentou.
+/// </summary>
+public sealed class PendingNotice
 {
-    public string Key { get; } = key;
-    public BlockEventItem Last { get; private set; } = first;
+    private readonly Dictionary<(int Protocol, int Port), BlockEventItem> _attempts = [];
+
+    public PendingNotice(string key, BlockEventItem first)
+    {
+        Key = key;
+        Last = first;
+        _attempts[(first.Protocol, first.RemotePort)] = first;
+    }
+
+    public string Key { get; }
+    public BlockEventItem Last { get; private set; }
     public int Count { get; private set; } = 1;
+    public IReadOnlyList<BlockEventItem> Attempts => [.. _attempts.Values];
 
     public void Add(BlockEventItem e)
     {
         Last = e;
         Count++;
+        _attempts[(e.Protocol, e.RemotePort)] = e;
     }
 }
 
@@ -31,6 +45,9 @@ public sealed class Notifier
 
     private readonly List<PendingNotice> _queue = [];
     private readonly Dictionary<string, DateTime> _snoozed = [];
+    // Programa liberado -> quando a regra foi gravada (UTC). Bloqueios dele com horário anterior
+    // já estavam a caminho (ou na fila) e não geram aviso: a regra nova pode cobri-los.
+    private readonly Dictionary<string, DateTimeOffset> _allowedAt = [];
     private PendingNotice? _current;
     private NotificationWindow? _window;
     private bool _busy;  // assistente aberto ou pedido em andamento
@@ -54,6 +71,10 @@ public sealed class Notifier
                 return;
             }
             _snoozed.Remove(key);
+        }
+        if (IsBeforeAllow(key, e))
+        {
+            return;
         }
         if (_current?.Key == key)
         {
@@ -119,9 +140,10 @@ public sealed class Notifier
         _busy = true;
         try
         {
-            var wizard = RuleWizard.FromEvent(notice.Last);
+            var wizard = RuleWizard.FromAttempts(notice.Attempts);
             if (wizard.ShowDialog() == true)
             {
+                OnRuleSaved(notice.Last.AppPath);
                 DecisionMade?.Invoke();
             }
             else
@@ -174,6 +196,34 @@ public sealed class Notifier
         }
         ShowNext();
     }
+
+    /// <summary>
+    /// Uma regra foi criada para o programa (pelo aviso ou pela janela): os bloqueios dele que
+    /// estão na fila ou que ainda chegarem com horário anterior não geram mais aviso. Um destino
+    /// que a regra não cobre volta a avisar na próxima tentativa.
+    /// </summary>
+    public void OnRuleSaved(string appPath)
+    {
+        var key = Fmt.ProgramKey(appPath);
+        var now = DateTimeOffset.UtcNow;
+        _allowedAt[key] = now;
+        foreach (var old in _allowedAt.Where(p => now - p.Value > TimeSpan.FromMinutes(10)).ToList())
+        {
+            _allowedAt.Remove(old.Key);
+        }
+        _queue.RemoveAll(n => n.Key == key);
+        if (_current?.Key == key)
+        {
+            TakeCurrent();
+        }
+        ShowNext();
+    }
+
+    private bool IsBeforeAllow(string key, BlockEventItem e) =>
+        _allowedAt.TryGetValue(key, out var allowed) &&
+        DateTimeOffset.TryParse(e.Time, System.Globalization.CultureInfo.InvariantCulture,
+                                System.Globalization.DateTimeStyles.AssumeUniversal, out var time) &&
+        time < allowed;
 
     private void Snooze(string key) => _snoozed[key] = DateTime.Now + SnoozeTime;
 

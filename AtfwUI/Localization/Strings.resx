@@ -100,6 +100,7 @@
   <data name="Sugg_Network" xml:space="preserve"><value>network</value></data>
   <data name="Notice_Title" xml:space="preserve"><value>Connection blocked</value></data>
   <data name="Notice_Tried" xml:space="preserve"><value>Tried to {0}.</value></data>
+  <data name="Notice_TriedMany" xml:space="preserve"><value>Tried: {0}.</value></data>
   <data name="Notice_Attempts" xml:space="preserve"><value>{0} blocked attempts.</value></data>
   <data name="Notice_Waiting" xml:space="preserve"><value>+{0} waiting</value></data>
   <data name="Wiz_Title" xml:space="preserve"><value>Firewall rule</value></data>
@@ -121,6 +122,7 @@
   <data name="Wiz_LocalPorts" xml:space="preserve"><value>Local ports:</value></data>
   <data name="Wiz_RemoteAddresses" xml:space="preserve"><value>Remote addresses:</value></data>
   <data name="Wiz_Quic" xml:space="preserve"><value>Also allow UDP 443 (HTTP/3, QUIC): creates a second rule</value></data>
+  <data name="Wiz_Dns" xml:space="preserve"><value>Also allow DNS (UDP 53): the program queries DNS servers directly; creates another rule</value></data>
   <data name="Wiz_FormatHelp" xml:space="preserve"><value>Ports: 443 | 80, 443 | 1024-65535; empty = any. Addresses: 10.0.0.0/8, 192.168.1.10; empty = any.</value></data>
   <data name="Wiz_Allow" xml:space="preserve"><value>Allow</value></data>
   <data name="Wiz_Save" xml:space="preserve"><value>Save</value></data>
@@ -129,6 +131,7 @@
   <data name="Wiz_NewIntro" xml:space="preserve"><value>Allow a program to use the network. Only what is in this rule gets through.</value></data>
   <data name="Wiz_AllowTitle" xml:space="preserve"><value>Allow program</value></data>
   <data name="Wiz_FromEventIntro" xml:space="preserve"><value>{0} was blocked: {1}.&#10;Check the suggestion below and click Allow.</value></data>
+  <data name="Wiz_FromAttemptsIntro" xml:space="preserve"><value>{0} was blocked trying: {1}.&#10;Check the suggestion below and click Allow.</value></data>
   <data name="Wiz_SvchostIntro" xml:space="preserve"><value>The block came from a Windows service (svchost.exe): enter the service name.</value></data>
   <data name="Wiz_EditTitle" xml:space="preserve"><value>Edit rule</value></data>
   <data name="Wiz_EditIntro" xml:space="preserve"><value>Editing rule {0}.</value></data>
