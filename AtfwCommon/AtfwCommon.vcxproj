@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{FB1C92EF-408C-4951-A6E7-44FBEA045E47}</ProjectGuid>
+    <RootNamespace>AtfwCommon</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ItemGroup>
+    <ClCompile Include="src\Database.cpp" />
+    <ClCompile Include="src\DefaultRules.cpp" />
+    <ClCompile Include="src\NetEvents.cpp" />
+    <ClCompile Include="src\PipeClient.cpp" />
+    <ClCompile Include="src\ProgramCheck.cpp" />
+    <ClCompile Include="src\Protocol.cpp" />
+    <ClCompile Include="src\RuleText.cpp" />
+    <ClCompile Include="src\Console.cpp" />
+    <ClCompile Include="src\Security.cpp" />
+    <ClCompile Include="src\Text.cpp" />
+    <ClCompile Include="src\Version.cpp" />
+    <ClCompile Include="src\WfpCleanup.cpp" />
+    <ClCompile Include="src\WfpEngine.cpp" />
+    <ClCompile Include="src\WfpError.cpp" />
+    <ClCompile Include="src\WfpFilters.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\fwcommon\BlockEvent.h" />
+    <ClInclude Include="include\fwcommon\Database.h" />
+    <ClInclude Include="include\fwcommon\DefaultRules.h" />
+    <ClInclude Include="include\fwcommon\Console.h" />
+    <ClInclude Include="include\fwcommon\Guids.h" />
+    <ClInclude Include="include\fwcommon\NetEvents.h" />
+    <ClInclude Include="include\fwcommon\PipeClient.h" />
+    <ClInclude Include="include\fwcommon\ProgramCheck.h" />
+    <ClInclude Include="include\fwcommon\Protocol.h" />
+    <ClInclude Include="include\fwcommon\Rule.h" />
+    <ClInclude Include="include\fwcommon\RuleText.h" />
+    <ClInclude Include="include\fwcommon\Security.h" />
+    <ClInclude Include="include\fwcommon\Text.h" />
+    <ClInclude Include="include\fwcommon\Version.h" />
+    <ClInclude Include="include\fwcommon\VersionInfo.h" />
+    <ClInclude Include="include\fwcommon\Warning.h" />
+    <ClInclude Include="include\fwcommon\WfpCleanup.h" />
+    <ClInclude Include="include\fwcommon\WfpEngine.h" />
+    <ClInclude Include="include\fwcommon\WfpError.h" />
+    <ClInclude Include="include\fwcommon\WfpFilters.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

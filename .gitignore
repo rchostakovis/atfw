@@ -85,5 +85,5 @@ x64/
 vcpkg_installed/
 
 # .NET
-FwUI/bin/
-FwUI/obj/
+AtfwUI/bin/
+AtfwUI/obj/

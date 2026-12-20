@@ -37,14 +37,14 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;_WIN32_WINNT=0x0A00;NTDDI_VERSION=0x0A000006;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)FwCommon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)AtfwCommon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
 
   <ItemDefinitionGroup Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">
     <!-- Os .rc incluem fwcommon\VersionInfo.rc2 (versão e dados do produto). -->
     <ResourceCompile>
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)FwCommon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)AtfwCommon\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
   </ItemDefinitionGroup>
 
@@ -78,11 +78,11 @@
   </ItemDefinitionGroup>
 
   <!--
-    Versão e dados do produto para a FwUI (.NET), lidos de FwCommon\include\fwcommon\VersionInfo.h:
+    Versão e dados do produto para a AtfwUI (.NET), lidos de AtfwCommon\include\fwcommon\VersionInfo.h:
     a mesma fonte dos executáveis C++.
   -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-    <AtfwVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)FwCommon\include\fwcommon\VersionInfo.h'))</AtfwVersionText>
+    <AtfwVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)AtfwCommon\include\fwcommon\VersionInfo.h'))</AtfwVersionText>
     <Version>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_VERSION_STR\s+")[^"]+'))</Version>
     <Product>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_PRODUCT_NAME\s+")[^"]+'))</Product>
     <Company>$([System.Text.RegularExpressions.Regex]::Match($(AtfwVersionText), '(?&lt;=ATFW_COMPANY\s+")[^"]+'))</Company>

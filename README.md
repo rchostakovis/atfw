@@ -3,11 +3,11 @@
 A small, default-deny firewall for Windows 10/11 (x64), built on the
 **Windows Filtering Platform (WFP)**.
 
-> **Status:** early development, version 0.0.1 (milestone M8b — allow rules only apply while the service runs;
-> being tested in a VM). Progress and decisions: [docs/PROGRESSO.md](docs/PROGRESSO.md).
+> **Status:** early development, version 0.0.1. Phase 1 (user mode) milestones M0–M8b (M5 dropped) are done
+> and accepted in a VM. Progress and decisions: [docs/PROGRESSO.md](docs/PROGRESSO.md).
 >
 > The default-deny is *persistent*: when the service is stopped (and after a reboot, until it starts) the
-> network is **blocked**. To turn the firewall off, use `fw panic` (or `FwService.exe uninstall`).
+> network is **blocked**. To turn the firewall off, use `atfw panic` (or `AtfwService.exe uninstall`).
 
 ## What it does
 
@@ -16,7 +16,9 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 - Tells **outbound** connections (local → internet) apart from **inbound** ones (internet → local). Replies to
   connections started locally are not affected, since WFP tracks the flow.
 - Identifies the **program** or **Windows service** behind each connection. Rules combine
-  *program + protocol + port*, and optionally a remote address.
+  *program + protocol + port*, and optionally a remote address. A Windows service is identified by its own
+  SID; for the few services configured without one, a `svc:` rule allows **any** service in `svchost.exe` on
+  that protocol and port, and a warning says so.
 - **Pins each allowed executable** by its exact path **and SHA-256**. The service watches the files: if an allowed
   executable changes (an update, or tampering), its rule is removed at once and the program is treated as unknown
   again. Moving it to another folder also counts as a different program.
@@ -32,22 +34,22 @@ A small, default-deny firewall for Windows 10/11 (x64), built on the
 ## Architecture
 
 ```
-┌──────────────┐  named pipe  ┌──────────────────┐     WFP API      ┌─────────┐
-│  FwUI (C#)   │ ───────────▶ │ FwService (C++)  │ ───────────────▶ │  BFE /  │
-│  user        │ ◀─────────── │ runs as SYSTEM   │ ◀── net events ─ │  WFP    │
-└──────────────┘              │                  │                  └─────────┘
-┌──────────────┐  named pipe  │  SQLite (rules   │
-│  FwCli (C++) │ ───────────▶ │  + log)          │
-└──────────────┘              └──────────────────┘
+┌────────────────┐  named pipe  ┌────────────────────┐     WFP API      ┌─────────┐
+│  AtfwUI (C#)   │ ───────────▶ │ AtfwService (C++)  │ ───────────────▶ │  BFE /  │
+│  user          │ ◀─────────── │ runs as SYSTEM     │ ◀── net events ─ │  WFP    │
+└────────────────┘              │                    │                  └─────────┘
+┌────────────────┐  named pipe  │  SQLite (rules     │
+│  AtfwCli (C++) │ ───────────▶ │  + log)            │
+└────────────────┘              └────────────────────┘
 ```
 
 | Project | Language | Role |
 |---|---|---|
-| `FwCommon`  | C++20 | static library: GUIDs, WFP RAII wrappers, rule model, SQLite access, pipe protocol |
-| `FwService` | C++20 | Windows service; the only component that creates or removes WFP filters |
-| `FwCli`     | C++20 | command line tool (`fw.exe`): administration, testing and emergency recovery |
-| `FwUI`      | C# / WPF (.NET 10) | tray app: block notifications (allow / don't allow), rules, denied programs, live block log, rule wizard, status. The tray icon is blue when connected to the service and grey when not |
-| `FwTests`   | C++20 | unit tests for `FwCommon` (no admin rights or WFP needed): run `bin\x64\Debug\FwTests.exe` |
+| `AtfwCommon`  | C++20 | static library: GUIDs, WFP RAII wrappers, rule model, SQLite access, pipe protocol |
+| `AtfwService` | C++20 | Windows service; the only component that creates or removes WFP filters |
+| `AtfwCli`     | C++20 | command line tool (`atfw.exe`): administration, testing and emergency recovery |
+| `AtfwUI`      | C# / WPF (.NET 10) | tray app: block notifications (allow / don't allow), rules, denied programs, live block log, rule wizard, status. The tray icon is blue when connected to the service and grey when not |
+| `AtfwTests`   | C++20 | unit tests for `AtfwCommon` (no admin rights or WFP needed): run `bin\x64\Debug\AtfwTests.exe` |
 
 **Phase 1** (current) runs entirely in user mode: static WFP filters plus a log of what was blocked.
 **Phase 2** (future) adds a WFP callout driver that holds unknown connections and asks the user in real time.
@@ -77,20 +79,20 @@ Open `Firewall.slnx` in Visual Studio, or from a Developer Command Prompt:
 msbuild Firewall.slnx -restore -m -p:Configuration=Release -p:Platform=x64
 ```
 
-The C++ binaries (`fw.exe`, `FwService.exe`, `FwTests.exe`) end up in `bin\x64\<Configuration>\`. They link
+The C++ binaries (`atfw.exe`, `AtfwService.exe`, `AtfwTests.exe`) end up in `bin\x64\<Configuration>\`. They link
 the C runtime statically and only depend on Windows DLLs. Warnings are treated as errors.
 
-To get a single `FwUI.exe` that needs no .NET installed (for the VM):
+To get a single `AtfwUI.exe` that needs no .NET installed (for the VM):
 
 ```
-dotnet publish FwUI/FwUI.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o bin\x64\Release\FwUI-publish
+dotnet publish AtfwUI/AtfwUI.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o bin\x64\Release\AtfwUI-publish
 ```
 
 ### Version and icons
 
 - The version and product details (name, author, copyright, URL) have a **single source**:
-  `FwCommon\include\fwcommon\VersionInfo.h`. It feeds `fw version`, the service log, the version resource of
-  the C++ executables (`VersionInfo.rc2`) and FwUI (through `Directory.Build.props`). To release a new
+  `AtfwCommon\include\fwcommon\VersionInfo.h`. It feeds `atfw version`, the service log, the version resource of
+  the C++ executables (`VersionInfo.rc2`) and AtfwUI (through `Directory.Build.props`). To release a new
   version, change only that file.
 - The icons (`assets\icons\*.ico`) are generated by `tools\icons\make-icons.ps1`, with no extra tools:
   `powershell -ExecutionPolicy Bypass -File tools\icons\make-icons.ps1`.
@@ -100,30 +102,33 @@ dotnet publish FwUI/FwUI.csproj -c Release -p:Platform=x64 -r win-x64 --self-con
 From an elevated prompt ("Run as administrator"):
 
 ```
-FwService.exe install          install and start the service (automatic start)
-fw status                      service state, active rules, filters, warnings
-fw list --all                  all rules (with the SHA-256 of each executable)
-fw allow C:\path\app.exe tcp 443
-fw allow svc:W32Time udp 123   allow a Windows service
-fw enable "Ping (IPv4)"        turn on a catalog rule
-fw disable <id|name>
-fw delete <id|name>
-fw events --follow             watch blocked connections
-fw deny C:\path\app.exe        "don't allow": stays blocked, no more notifications
-fw undeny C:\path\app.exe
-fw denied                      list denied programs
-fw panic                       emergency: remove every firewall filter (the network comes back)
-fw version
-FwService.exe uninstall        remove the service and its filters
+AtfwService.exe install          install and start the service (automatic start)
+atfw status                      service state, active rules, filters, warnings
+atfw list --all                  all rules (with the SHA-256 of each executable)
+atfw allow C:\path\app.exe tcp 443
+atfw allow svc:W32Time udp 123   allow a Windows service
+atfw enable "Ping (IPv4)"        turn on a catalog rule
+atfw disable <id|name>
+atfw delete <id|name>
+atfw events --follow             watch blocked connections
+atfw deny C:\path\app.exe        "don't allow": stays blocked, no more notifications
+atfw undeny C:\path\app.exe
+atfw denied                      list denied programs
+atfw panic                       emergency: remove every firewall filter (the network comes back)
+atfw version
+AtfwService.exe uninstall        remove the service and its filters
 ```
 
 Reading (`status`, `list`, `events`, `denied`, `version`) and `deny`/`undeny` work from a normal prompt; the
-other commands require an elevated one. Run `fw help` for every option.
+other commands require an elevated one. Run `atfw help` for every option.
 
-Then start `FwUI.exe` (normal user): it sits in the tray and shows a notification for each blocked program.
+Then start `AtfwUI.exe` (normal user): it sits in the tray and shows a notification for each blocked program.
 
-**Stopping the service does not turn the firewall off:** with `sc stop FwService` the network is **blocked**.
-Use `fw panic` to get the network back.
+**Stopping the service does not turn the firewall off:** with `sc stop AtfwService` the network is **blocked**.
+Use `atfw panic` to get the network back.
+
+**Upgrading from a build before the rename** (`fw.exe`, `FwService.exe`, `FwUI.exe`): run the old
+`FwService.exe uninstall`, replace the files, then `AtfwService.exe install`. The rules database is kept.
 
 ## ⚠️ Safety
 
@@ -134,9 +139,9 @@ machine off the network.
 - WFP requires administrator rights.
 - The default-deny is *persistent* (and also a boot-time filter); allow rules live in the service's dynamic
   session. Stopping or killing the service therefore **blocks everything** until it runs again (it restarts
-  itself after a crash). `fw test-run` uses a *dynamic* session and only runs when the
+  itself after a crash). `atfw test-run` uses a *dynamic* session and only runs when the
   firewall is not installed.
-- `fw panic` removes every filter created by the firewall (persistent and boot-time), even if the service is
+- `atfw panic` removes every filter created by the firewall (persistent and boot-time), even if the service is
   stopped or broken, stops the service and sets it to manual start.
 
 ## License

@@ -1,9 +1,9 @@
 # Gera os ícones do atfw (assets\icons\*.ico) com o GDI+ do Windows, sem dependências.
 # Família: o mesmo escudo, uma cor e um símbolo por executável.
-#   FwUI.ico       escudo azul com um muro de tijolos (a interface)
-#   FwUI-off.ico   o mesmo em cinza (bandeja sem conexão com o serviço)
-#   fw.ico         escudo grafite com ">_" (linha de comando)
-#   FwService.ico  escudo verde-azulado com uma engrenagem (serviço)
+#   AtfwUI.ico       escudo azul com um muro de tijolos (a interface)
+#   AtfwUI-off.ico   o mesmo em cinza (bandeja sem conexão com o serviço)
+#   atfw.ico         escudo grafite com ">_" (linha de comando)
+#   AtfwService.ico  escudo verde-azulado com uma engrenagem (serviço)
 # Uso: powershell -ExecutionPolicy Bypass -File tools\icons\make-icons.ps1 [-Preview <png>]
 
 param([string]$Preview = '')
@@ -138,10 +138,10 @@ function Write-Ico([string]$path, $bitmaps) {
 }
 
 $icons = @(
-    @{ Name = 'FwUI';      Kind = 'bricks'; Top = '#3D8BFD'; Bottom = '#0B4AA8'; Edge = '#08377D' },
-    @{ Name = 'FwUI-off';  Kind = 'bricks'; Top = '#A7ADB4'; Bottom = '#5F666D'; Edge = '#454B51' },
-    @{ Name = 'fw';        Kind = 'prompt'; Top = '#5B6B75'; Bottom = '#263238'; Edge = '#161E22' },
-    @{ Name = 'FwService'; Kind = 'gear';   Top = '#26A69A'; Bottom = '#00695C'; Edge = '#004D40' }
+    @{ Name = 'AtfwUI';      Kind = 'bricks'; Top = '#3D8BFD'; Bottom = '#0B4AA8'; Edge = '#08377D' },
+    @{ Name = 'AtfwUI-off';  Kind = 'bricks'; Top = '#A7ADB4'; Bottom = '#5F666D'; Edge = '#454B51' },
+    @{ Name = 'atfw';        Kind = 'prompt'; Top = '#5B6B75'; Bottom = '#263238'; Edge = '#161E22' },
+    @{ Name = 'AtfwService'; Kind = 'gear';   Top = '#26A69A'; Bottom = '#00695C'; Edge = '#004D40' }
 )
 
 $previewRows = @()

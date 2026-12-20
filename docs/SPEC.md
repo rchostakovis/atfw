@@ -52,18 +52,18 @@ Princípios:
 ## 4. Arquitetura
 
 ```
-┌──────────────┐  named pipe  ┌──────────────────┐   API WFP (fwpuclnt)   ┌─────────┐
-│  FwUI (C#)   │ ───────────▶ │ FwService (C++)  │ ─────────────────────▶ │  BFE /  │
-│  usuário     │ ◀─────────── │ roda como SYSTEM │ ◀── eventos de rede ── │  WFP    │
-└──────────────┘              │                  │                        └─────────┘
-┌──────────────┐  named pipe  │  SQLite (regras  │
-│  FwCli (C++) │ ───────────▶ │  + log)          │      (fase 2) IOCTL ──▶ FwDriver (C)
-└──────────────┘              └──────────────────┘
+┌────────────────┐  named pipe  ┌────────────────────┐   API WFP (fwpuclnt)   ┌─────────┐
+│  AtfwUI (C#)   │ ───────────▶ │ AtfwService (C++)  │ ─────────────────────▶ │  BFE /  │
+│  usuário       │ ◀─────────── │ roda como SYSTEM   │ ◀── eventos de rede ── │  WFP    │
+└────────────────┘              │                    │                        └─────────┘
+┌────────────────┐  named pipe  │  SQLite (regras    │
+│  AtfwCli (C++) │ ───────────▶ │  + log)            │      (fase 2) IOCTL ──▶ AtfwDriver (C)
+└────────────────┘              └────────────────────┘
 ```
 
-- **FwService** é o único componente que cria/remove filtros WFP. Roda como `LocalSystem`, início automático, dependência do serviço `BFE`.
-- **FwUI** e **FwCli** nunca falam com a WFP; só enviam pedidos ao serviço.
-- **FwCli** também tem um modo de emergência que fala direto com a WFP (ver 9.3).
+- **AtfwService** é o único componente que cria/remove filtros WFP. Roda como `LocalSystem`, início automático, dependência do serviço `BFE`.
+- **AtfwUI** e **AtfwCli** nunca falam com a WFP; só enviam pedidos ao serviço.
+- **AtfwCli** também tem um modo de emergência que fala direto com a WFP (ver 9.3).
 
 ### 4.1 Ferramentas e stack
 
@@ -78,12 +78,12 @@ Princípios:
 
 ```
 Firewall.slnx
-├── FwCommon/   C++  lib estática: modelo de regras, acesso ao SQLite, protocolo do pipe, tradução regra → filtros WFP
-├── FwService/  C++  serviço Windows
-├── FwCli/      C++  linha de comando (testes, administração, emergência)
-├── FwUI/       C#   interface gráfica
-├── FwDriver/   C    callout driver (fase 2 — criar só quando chegar lá)
-└── docs/            esta especificação
+├── AtfwCommon/   C++  lib estática: modelo de regras, acesso ao SQLite, protocolo do pipe, tradução regra → filtros WFP
+├── AtfwService/  C++  serviço Windows
+├── AtfwCli/      C++  linha de comando (testes, administração, emergência)
+├── AtfwUI/       C#   interface gráfica
+├── AtfwDriver/   C    callout driver (fase 2 — criar só quando chegar lá)
+└── docs/          esta especificação
 ```
 
 ---
@@ -92,7 +92,7 @@ Firewall.slnx
 
 ### 5.1 Objetos
 
-- Um **provider** próprio (GUID fixo, definido em `FwCommon`).
+- Um **provider** próprio (GUID fixo, definido em `AtfwCommon`).
 - Uma **sublayer** própria (GUID fixo) com peso alto. Todos os filtros do firewall ficam nela.
 - Todas as alterações de filtros feitas dentro de **transações** (`FwpmTransactionBegin0` / `FwpmTransactionCommit0`) — aplicar um conjunto de regras é atômico.
 
@@ -126,10 +126,10 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 
 ### 5.5 Sessão e persistência
 
-- **`fw test-run`:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. Com o firewall instalado (provider persistente), o `test-run` recusa e manda rodar `fw panic` antes.
+- **`atfw test-run`:** sessão **dinâmica** (`FWPM_SESSION_FLAG_DYNAMIC`). Todos os filtros somem quando o processo termina ou trava. Com o firewall instalado (provider persistente), o `test-run` recusa e manda rodar `atfw panic` antes.
 - **Serviço (M7b):** sessão estática; provider e sublayer **persistentes** (`FWPM_PROVIDER_FLAG_PERSISTENT`, `FWPM_SUBLAYER_FLAG_PERSISTENT`; o provider **sem** `serviceName`, para o BFE carregar os filtros mesmo com o serviço em início manual); nega-tudo **persistente** (`FWPM_FILTER_FLAG_PERSISTENT`); as **permissões** numa segunda sessão, **dinâmica**, do serviço (somem quando ele para ou cai; decidido em 2026-12-19, com a M8); e o nega-tudo também como filtro de **boot** (`FWPM_FILTER_FLAG_BOOTTIME`, que não se combina com o persistente: são filtros separados), que vale do início do driver de rede até o BFE subir. Os 4 nega-tudo persistentes e os 4 de boot têm **chave fixa** (`Guids.h`).
 - **Reconciliação** (ao iniciar e a cada alteração): numa transação da sessão estática, garante provider e sublayer, mantém os nega-tudo de chave fixa que já existem com o tempo de vida certo, cria os que faltam e apaga **todos os outros** filtros do provider (menos as permissões atuais); noutra, da sessão dinâmica, troca as permissões pelas do banco. A rede nunca fica sem filtro no meio da troca. Os filtros de boot que faltarem são criados noutra transação: se a WFP recusar, fica um aviso (log e status) e o serviço segue com os persistentes.
-- **Serviço parado** (revisto em 2026-12-19, com a M8): só o nega-tudo persistente fica: **nada sai** (nem DNS/DHCP) até o serviço voltar. Motivo: sem o serviço ninguém confere o hash dos executáveis (7.3), então nada pode continuar liberado. Do boot até o serviço subir, idem. Um malware que derrube o serviço não libera a rede; o serviço se reinicia sozinho se cair (5 s). Desligar o firewall de propósito: `fw panic` ou `FwService.exe uninstall` (que remove os filtros).
+- **Serviço parado** (revisto em 2026-12-19, com a M8): só o nega-tudo persistente fica: **nada sai** (nem DNS/DHCP) até o serviço voltar. Motivo: sem o serviço ninguém confere o hash dos executáveis (7.3), então nada pode continuar liberado. Do boot até o serviço subir, idem. Um malware que derrube o serviço não libera a rede; o serviço se reinicia sozinho se cair (5 s). Desligar o firewall de propósito: `atfw panic` ou `AtfwService.exe uninstall` (que remove os filtros).
 
 ### 5.6 Registro de bloqueios
 
@@ -220,7 +220,7 @@ Sem detecção automática de programas. Quando o usuário libera um programa a 
 Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho exato** (pasta + arquivo) **e pelo SHA-256** do executável. Sem aprovação de mudança, sem reconhecer versões.
 
 - **Caminho diferente** (nova versão em outra pasta, programa movido): é outro programa. Fica bloqueado e gera o aviso normal; a regra antiga continua apontando para o caminho velho.
-- **Hash diferente** (atualização no mesmo lugar, executável substituído ou apagado): a liberação **deixa de valer**. Regra do usuário: é **excluída** (ou, se tiver outros programas, perde só aquele); regra de fábrica: é **desativada** (ativá-la de novo grava o hash atual). Fica registrado no log e nos avisos do `fw status`. O programa volta a ser um desconhecido: o próximo bloqueio gera o aviso, e "Liberar" cria uma regra nova com o hash novo.
+- **Hash diferente** (atualização no mesmo lugar, executável substituído ou apagado): a liberação **deixa de valer**. Regra do usuário: é **excluída** (ou, se tiver outros programas, perde só aquele); regra de fábrica: é **desativada** (ativá-la de novo grava o hash atual). Fica registrado no log e nos avisos do `atfw status`. O programa volta a ser um desconhecido: o próximo bloqueio gera o aviso, e "Liberar" cria uma regra nova com o hash novo.
 - **Quando confere:** ao criar ou alterar a regra (o serviço calcula o hash; o do cliente é ignorado; executável inexistente é recusado), ao iniciar o serviço (o arquivo pode ter mudado com ele parado), a cada aplicação das regras e **a cada segundo**, pela marca do arquivo (id, tamanho, datas e o **USN** do NTFS, que um programa comum não forja); se a marca mudou, recalcula o hash.
 - **Bancos antigos** e regras de fábrica sem hash: o hash é gravado na primeira conferência (confiança no primeiro uso).
 - Não vale para `svc:<serviço>`, `System` nem "qualquer programa".
@@ -231,65 +231,65 @@ Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho
 
 ## 8. Comunicação (named pipe)
 
-- Nome: `\\.\pipe\FwService`.
+- Nome: `\\.\pipe\AtfwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
 - Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a), `clearEvents` (apaga o registro de bloqueios; exige administrador elevado, para um programa comum não apagar os próprios rastros).
 - **Programas negados (M6a):** `denyProgram`/`undenyProgram` **não** exigem elevação (só mudam avisos). Cada bloqueio enviado traz `denied: true/false`. Criar ou ativar uma regra para um programa negado o tira da lista (`undenied` na resposta).
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
-- **O cliente confere o servidor** (2026-12-19): o serviço cria o pipe com `FILE_FLAG_FIRST_PIPE_INSTANCE`, mas com ele parado (ou no boot, antes dele) outro programa pode criar `\\.\pipe\FwService` primeiro. Por isso o `fw.exe` e a FwUI, ao conectar, comparam o processo do servidor (`GetNamedPipeServerProcessId`) com o do serviço segundo o gerenciador de serviços (`QueryServiceStatusEx`, que qualquer usuário pode consultar); diferentes = conexão recusada (código `untrusted`) sem enviar nada. Com `ATFW_PIPE` (pipe de teste, serviço em modo console) a conferência é pulada.
-- **Textos traduzíveis** (2026-12-19): o serviço fala inglês, mas manda junto códigos para a FwUI traduzir. Avisos (`status`, `addRule`, `updateRule`, `setRuleEnabled`): `warnings` (textos em inglês, para o `fw.exe`) e `warningItems` (`{code, args, text}`; códigos `rule_invalid`, `program_not_found`, `service_not_found`, `service_no_sid`, `no_usable_program`, `boot_filters_failed`, `exe_changed_removed`, `exe_changed_deleted`, `exe_changed_disabled`; `args.ruleKey` permite traduzir o nome da regra de fábrica). Erros: além de `code` e `error`, opcionalmente `key` e `args` (`forbidden`, `program_unreadable`, `rule_not_found`, `builtin_no_delete`). Nomes e descrições das regras de fábrica são traduzidos pela `builtinKey`. Código desconhecido = a FwUI mostra o texto em inglês. Parâmetros técnicos (caminhos, detalhes de erro) não são traduzidos.
+- **O cliente confere o servidor** (2026-12-19): o serviço cria o pipe com `FILE_FLAG_FIRST_PIPE_INSTANCE`, mas com ele parado (ou no boot, antes dele) outro programa pode criar `\\.\pipe\AtfwService` primeiro. Por isso o `atfw.exe` e a AtfwUI, ao conectar, comparam o processo do servidor (`GetNamedPipeServerProcessId`) com o do serviço segundo o gerenciador de serviços (`QueryServiceStatusEx`, que qualquer usuário pode consultar); diferentes = conexão recusada (código `untrusted`) sem enviar nada. Com `ATFW_PIPE` (pipe de teste, serviço em modo console) a conferência é pulada.
+- **Textos traduzíveis** (2026-12-19): o serviço fala inglês, mas manda junto códigos para a AtfwUI traduzir. Avisos (`status`, `addRule`, `updateRule`, `setRuleEnabled`): `warnings` (textos em inglês, para o `atfw.exe`) e `warningItems` (`{code, args, text}`; códigos `rule_invalid`, `program_not_found`, `service_not_found`, `service_no_sid`, `no_usable_program`, `boot_filters_failed`, `exe_changed_removed`, `exe_changed_deleted`, `exe_changed_disabled`; `args.ruleKey` permite traduzir o nome da regra de fábrica). Erros: além de `code` e `error`, opcionalmente `key` e `args` (`forbidden`, `program_unreadable`, `rule_not_found`, `builtin_no_delete`). Nomes e descrições das regras de fábrica são traduzidos pela `builtinKey`. Código desconhecido = a AtfwUI mostra o texto em inglês. Parâmetros técnicos (caminhos, detalhes de erro) não são traduzidos.
 
 ---
 
-## 9. Linha de comando (FwCli)
+## 9. Linha de comando (AtfwCli)
 
-As mensagens do `fw.exe` e do `FwService.exe` (console, log do serviço, avisos e erros do pipe) são **só em inglês** (decidido em 2026-12-19); a FwUI é multilíngue.
+As mensagens do `atfw.exe` e do `AtfwService.exe` (console, log do serviço, avisos e erros do pipe) são **só em inglês** (decidido em 2026-12-19); a AtfwUI é multilíngue.
 
 ### 9.1 Comandos
 
 ```
-fw status                         estado do serviço, nº de filtros, regras ativas
-fw list [--all]                   lista regras (ativas, ou todas)
-fw enable <id|nome>               ativa regra
-fw disable <id|nome>              desativa regra
-fw allow <programa> <proto> <porta> [--in] [--remote <ip/cidr>]
-fw delete <id>
-fw events [--last N] [--follow]   últimos bloqueios ([negado] nos programas negados)
-fw deny <programa>                "Não liberar": continua bloqueado, sem aviso
-fw undeny <programa>              tira da lista de negados
-fw denied                         lista os programas negados
+atfw status                         estado do serviço, nº de filtros, regras ativas
+atfw list [--all]                   lista regras (ativas, ou todas)
+atfw enable <id|nome>               ativa regra
+atfw disable <id|nome>              desativa regra
+atfw allow <programa> <proto> <porta> [--in] [--remote <ip/cidr>]
+atfw delete <id>
+atfw events [--last N] [--follow]   últimos bloqueios ([negado] nos programas negados)
+atfw deny <programa>                "Não liberar": continua bloqueado, sem aviso
+atfw undeny <programa>              tira da lista de negados
+atfw denied                         lista os programas negados
 ```
 
 ### 9.2 Modo de teste (sem serviço)
 
 ```
-fw test-run                       abre sessão DINÂMICA, aplica nega-tudo + regras do banco,
-                                  imprime bloqueios ao vivo, e remove tudo ao sair (Ctrl+C)
+atfw test-run                       abre sessão DINÂMICA, aplica nega-tudo + regras do banco,
+                                    imprime bloqueios ao vivo, e remove tudo ao sair (Ctrl+C)
 ```
 
-A partir da M7b, só funciona sem o firewall instalado (sem os filtros persistentes): antes, `fw panic`.
+A partir da M7b, só funciona sem o firewall instalado (sem os filtros persistentes): antes, `atfw panic`.
 
 ### 9.3 Emergência
 
 ```
-fw panic                          remove a sublayer e TODOS os filtros do provider (persistentes e de boot)
+atfw panic                          remove a sublayer e TODOS os filtros do provider (persistentes e de boot)
 ```
 
 Deve funcionar mesmo com o serviço parado ou corrompido (fala direto com a WFP). Documentar também a alternativa manual com `netsh wfp`.
 
 Implementado na M7a (2026-12-19):
-1. Para o `FwService` (espera até 20 s) e muda a inicialização de automática para **manual**, para um reinício não reaplicar as regras que derrubaram a rede.
+1. Para o `AtfwService` (espera até 20 s) e muda a inicialização de automática para **manual**, para um reinício não reaplicar as regras que derrubaram a rede.
 2. Numa única transação da WFP, remove todos os filtros do provider em **todas** as camadas (inclusive de boot e desativados), a sublayer e o provider.
-3. `fw panic --dry-run` só mostra o que seria feito. Para voltar: `sc config FwService start= auto` e `sc start FwService`.
-- Verificação manual: `netsh wfp show filters file=-` (procurar "atfw") e `netsh wfp show boottimepolicy file=-`. O `netsh` não remove filtros; sem o `fw.exe`, a alternativa é `FwService.exe uninstall` (que, a partir da M7b, também remove os filtros persistentes e de boot; o banco fica).
+3. `atfw panic --dry-run` só mostra o que seria feito. Para voltar: `sc config AtfwService start= auto` e `sc start AtfwService`.
+- Verificação manual: `netsh wfp show filters file=-` (procurar "atfw") e `netsh wfp show boottimepolicy file=-`. O `netsh` não remove filtros; sem o `atfw.exe`, a alternativa é `AtfwService.exe uninstall` (que, a partir da M7b, também remove os filtros persistentes e de boot; o banco fica).
 
 ---
 
-## 10. Interface (FwUI)
+## 10. Interface (AtfwUI)
 
 Telas mínimas da fase 1:
 
-0. **Aviso de bloqueio** — a FwUI roda na sessão do usuário (ícone na bandeja, inicia com o login), assina os bloqueios do serviço e mostra um aviso quando um programa sem regra é bloqueado: programa, destino, porta. **Só bloqueios de saída** geram aviso (entrada é quase sempre ruído; fica na tela de Bloqueios). **System e `svchost.exe` não geram aviso** (negar o `svchost.exe` silenciaria todos os serviços; regras para serviços são criadas pelo assistente). Um aviso por programa; os seguintes esperam numa fila. "Decidir depois" fecha o aviso e silencia aquele programa por 30 minutos. Botões **Liberar** (abre o assistente já preenchido com a sugestão da 7.2; pede UAC, porque alterar exige administrador elevado: a FwUI roda sem elevação e, a cada alteração, abre uma cópia de si mesma elevada só para gravá-la — decidido em 2026-12-19) e **Não liberar** (continua bloqueado e o aviso daquele programa **nunca mais** aparece: a decisão fica gravada no banco, na lista de programas negados; não pede UAC, porque não libera nada).
+0. **Aviso de bloqueio** — a AtfwUI roda na sessão do usuário (ícone na bandeja, inicia com o login), assina os bloqueios do serviço e mostra um aviso quando um programa sem regra é bloqueado: programa, destino, porta. **Só bloqueios de saída** geram aviso (entrada é quase sempre ruído; fica na tela de Bloqueios). **System e `svchost.exe` não geram aviso** (negar o `svchost.exe` silenciaria todos os serviços; regras para serviços são criadas pelo assistente). Um aviso por programa; os seguintes esperam numa fila. "Decidir depois" fecha o aviso e silencia aquele programa por 30 minutos. Botões **Liberar** (abre o assistente já preenchido com a sugestão da 7.2; pede UAC, porque alterar exige administrador elevado: a AtfwUI roda sem elevação e, a cada alteração, abre uma cópia de si mesma elevada só para gravá-la — decidido em 2026-12-19) e **Não liberar** (continua bloqueado e o aviso daquele programa **nunca mais** aparece: a decisão fica gravada no banco, na lista de programas negados; não pede UAC, porque não libera nada).
 1. **Programas negados**: a lista dos que receberam "Não liberar", com a data da decisão e o último bloqueio. Botão **Liberar** abre o assistente (como no aviso; pede UAC) e tira o programa da lista.
 2. **Regras** — tabela agrupada por categoria (Sistema / Padrão / Catálogo / Usuário), com liga/desliga, editar, excluir (só `user`). Desligar regra de Sistema pede confirmação.
 3. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
@@ -302,18 +302,18 @@ Telas mínimas da fase 1:
 
 | Etapa | Entrega | Critério de aceite |
 |---|---|---|
-| **M0** | Solução VS 2026 com os projetos `FwCommon`, `FwService`, `FwCli`, `FwUI`; vcpkg configurado | Compila em x64 Debug/Release |
-| **M1** | `fw test-run` com sessão dinâmica: provider, sublayer, nega-tudo nas 4 camadas + regras fixas no código (loopback, DHCP, ICMPv6, DNS, HTTP/HTTPS para qualquer programa) | Na VM: navegação funciona; `curl` para porta não liberada falha; ao encerrar, `netsh wfp show filters` não mostra filtros do provider |
+| **M0** | Solução VS 2026 com os projetos `AtfwCommon`, `AtfwService`, `AtfwCli`, `AtfwUI`; vcpkg configurado | Compila em x64 Debug/Release |
+| **M1** | `atfw test-run` com sessão dinâmica: provider, sublayer, nega-tudo nas 4 camadas + regras fixas no código (loopback, DHCP, ICMPv6, DNS, HTTP/HTTPS para qualquer programa) | Na VM: navegação funciona; `curl` para porta não liberada falha; ao encerrar, `netsh wfp show filters` não mostra filtros do provider |
 | **M2** | Modelo de regras + SQLite + tradução regra → filtros; regras com programa e serviço | Regras da tabela 7.1 carregadas do banco; regra com programa só libera aquele programa |
-| **M3** | Eventos de rede: bloqueios gravados e exibidos em `fw test-run` e `fw events` | Bloqueio de um programa não liberado aparece com caminho, direção, protocolo e destino |
-| **M4** | `FwService` (serviço Windows) + named pipe + comandos da CLI | `fw list/enable/disable/allow` funcionam contra o serviço; alterações exigem admin elevado |
-| ~~M5~~ | ~~Detecção de programas (`fw detect`)~~ — **cancelada em 2026-12-18**: a liberação é sempre explícita (seção 2, princípio 5) | — |
-| **M6a** | Lista de programas negados no serviço (schema v2) + `fw deny/undeny/denied` | Negado continua bloqueado e marcado `[negado]`; liberar (regra) tira da lista; negar não exige admin |
-| **M6b** | `FwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
-| **M7a** | `fw panic` | Com o serviço ativo, `fw panic` restaura a rede, deixa o serviço parado e em inicialização manual; repetir não dá erro |
-| **M7b** | Persistência + filtro de boot + reconciliação ao iniciar | Após reiniciar a VM, a proteção vale antes do login; parar o serviço mantém o bloqueio; `fw panic` restaura a rede |
+| **M3** | Eventos de rede: bloqueios gravados e exibidos em `atfw test-run` e `atfw events` | Bloqueio de um programa não liberado aparece com caminho, direção, protocolo e destino |
+| **M4** | `AtfwService` (serviço Windows) + named pipe + comandos da CLI | `atfw list/enable/disable/allow` funcionam contra o serviço; alterações exigem admin elevado |
+| ~~M5~~ | ~~Detecção de programas (`atfw detect`)~~ — **cancelada em 2026-12-18**: a liberação é sempre explícita (seção 2, princípio 5) | — |
+| **M6a** | Lista de programas negados no serviço (schema v2) + `atfw deny/undeny/denied` | Negado continua bloqueado e marcado `[negado]`; liberar (regra) tira da lista; negar não exige admin |
+| **M6b** | `AtfwUI` com as telas da seção 10, incluindo o aviso de bloqueio | Fluxo "programa bloqueado → aviso → Liberar → regra criada → nova tentativa funciona"; "Não liberar" mantém o bloqueio sem repetir o aviso |
+| **M7a** | `atfw panic` | Com o serviço ativo, `atfw panic` restaura a rede, deixa o serviço parado e em inicialização manual; repetir não dá erro |
+| **M7b** | Persistência + filtro de boot + reconciliação ao iniciar | Após reiniciar a VM, a proteção vale antes do login; parar o serviço mantém o bloqueio; `atfw panic` restaura a rede |
 | **M8** | Hash SHA-256 do executável liberado; executável alterado perde a liberação (seção 7.3) | Trocar o executável de uma regra faz a regra ser excluída em até ~1 s (e ao iniciar, se trocado com o serviço parado); "Liberar" no aviso cria uma regra nova |
-| **M8b** | Permissões numa sessão dinâmica do serviço; nega-tudo continua persistente e de boot (seção 5.5) | Serviço parado ou do boot até ele subir: nada sai (nem DNS); serviço rodando: as regras valem; `fw panic` restaura a rede |
+| **M8b** | Permissões numa sessão dinâmica do serviço; nega-tudo continua persistente e de boot (seção 5.5) | Serviço parado ou do boot até ele subir: nada sai (nem DNS); serviço rodando: as regras valem; `atfw panic` restaura a rede |
 
 ---
 
@@ -328,11 +328,11 @@ Telas mínimas da fase 1:
 
 ## 13. Regras para quem implementa
 
-1. Filtros persistentes e de boot só pelo serviço (a partir da M7b); o `fw test-run` usa apenas sessão dinâmica.
+1. Filtros persistentes e de boot só pelo serviço (a partir da M7b); o `atfw test-run` usa apenas sessão dinâmica.
 2. Toda alteração de filtros dentro de transação; em erro, abortar a transação e manter o estado anterior.
 3. Checar e registrar o retorno (`DWORD`/`HRESULT`) de toda chamada WFP; nenhuma falha silenciosa.
-4. GUIDs de provider e sublayer definidos uma única vez em `FwCommon`.
-5. O serviço é o único dono dos filtros (exceto `fw test-run` e `fw panic`).
+4. GUIDs de provider e sublayer definidos uma única vez em `AtfwCommon`.
+5. O serviço é o único dono dos filtros (exceto `atfw test-run` e `atfw panic`).
 6. Não implementar nada da fase 2 (driver) sem decisão explícita.
 
 ---
@@ -342,8 +342,8 @@ Telas mínimas da fase 1:
 - [x] WPF ou WinUI 3 na interface → **WPF**.
 - [x] Modelo de autorização do pipe → proposta da seção 8 adotada.
 - [x] Lista final de tipos ICMPv6 → **1, 2, 3, 4, 133–137**; o MLD (tipos 130–132 e 143) **fica bloqueado**, seguindo a regra geral: bloqueia tudo e o usuário libera (decidido em 2026-12-20). Quem precisar cria uma regra `icmpv6` com esses tipos. DHCP/DHCPv6: resolvido (regras por família de IP, validado em VM em 2026-12-19).
-- [x] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token → a regra libera o **`svchost.exe` inteiro** naquele protocolo/porta, com aviso (`service_no_sid`) (decidido em 2026-12-20; SPEC 5.4). Ligar o SID do serviço no Windows (`sc sidtype <serviço> unrestricted`), reiniciando o serviço pela FwUI e desfazendo na desinstalação, ficou para depois.
-- [x] Retenção do log de eventos → **últimos 100.000 eventos** (decidido em 2026-12-19); a FwUI tem o botão **Limpar registros** (aba Bloqueios, com UAC).
+- [x] Comportamento para o `svchost.exe` com serviços que não têm SID próprio no token → a regra libera o **`svchost.exe` inteiro** naquele protocolo/porta, com aviso (`service_no_sid`) (decidido em 2026-12-20; SPEC 5.4). Ligar o SID do serviço no Windows (`sc sidtype <serviço> unrestricted`), reiniciando o serviço pela AtfwUI e desfazendo na desinstalação, ficou para depois.
+- [x] Retenção do log de eventos → **últimos 100.000 eventos** (decidido em 2026-12-19); a AtfwUI tem o botão **Limpar registros** (aba Bloqueios, com UAC).
 - [x] Idioma da interface → **multilíngue** (2026-12-19), com **inglês como padrão**, pt-BR e espanhol; o usuário escolhe o idioma na aba Status. Implementado.
 - [x] "Não liberar" → **para sempre** (lista de programas negados no banco); pela interface o usuário pode liberar depois.
 - [ ] Fase 2: quando iniciar e requisitos do pop-up.

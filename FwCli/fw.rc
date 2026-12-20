@@ -1,7 +1,0 @@
-// Recursos do fw.exe: ícone (tools\icons\make-icons.ps1) e versão (fwcommon\VersionInfo.h).
-#define ATFW_FILE_DESCRIPTION "Another Tiny Firewall - command line"
-#define ATFW_INTERNAL_NAME "fw"
-#define ATFW_ORIGINAL_FILENAME "fw.exe"
-#include "fwcommon/VersionInfo.rc2"
-
-1 ICON "..\\assets\\icons\\fw.ico"
