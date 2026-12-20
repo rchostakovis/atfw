@@ -325,6 +325,21 @@ void TestDefaultRules() {
         CHECK(ok);  // toda regra padrão é consistente
     }
     CHECK(enabled == 6);
+
+    // DHCP só na sua família de IP.
+    for (const auto& r : rules) {
+        if (r.builtinKey != L"dhcp-out" && r.builtinKey != L"dhcp-in" && r.builtinKey != L"dhcpv6") {
+            continue;
+        }
+        std::vector<std::wstring> warnings;
+        const auto specs = fw::BuildRuleFilters(r, warnings);
+        CHECK(!specs.empty());
+        const bool wantV6 = r.builtinKey == L"dhcpv6";
+        for (const auto& spec : specs) {
+            const bool v6 = spec.layer == fw::Layer::ConnectV6 || spec.layer == fw::Layer::RecvAcceptV6;
+            CHECK(v6 == wantV6);
+        }
+    }
 }
 
 void TestDatabase() {
@@ -403,6 +418,23 @@ void TestDenied() {
         e.appPath = L"c:\\outro.exe";
         db.InsertEvent(e);
 
+        // Evento com a grafia real (acentos em maiúsculas): casa com a chave em minúsculas.
+        CHECK(db.DenyProgram(L"C:\\Área\\Ação.exe"));
+        e.time = L"2099-01-02T00:00:00.000Z";
+        e.appPath = L"C:\\ÁREA\\AÇÃO.EXE";
+        db.InsertEvent(e);
+        {
+            const auto both = db.LoadDeniedPrograms();
+            CHECK(both.size() == 2);
+            const auto it = std::find_if(both.begin(), both.end(), [](const fw::DeniedProgram& d) {
+                return d.path == L"c:\\área\\ação.exe";
+            });
+            CHECK(it != both.end());
+            CHECK(it != both.end() && it->lastBlockedAt == L"2099-01-02T00:00:00.000Z");
+            CHECK(it != both.end() && it->blockedSince == 1);
+        }
+        CHECK(db.UndenyProgram(L"c:\\área\\ação.exe"));
+
         const auto list = db.LoadDeniedPrograms();
         CHECK(list.size() == 1);
         CHECK(list[0].path == L"c:\\jogos\\jogo.exe");
@@ -421,13 +453,14 @@ void TestDenied() {
         CHECK(db.LoadDeniedPrograms().size() == 1);
     }
 
-    // Migração v1 -> v3: banco antigo sem a tabela de negados e com a coluna signer.
+    // Migração v1 -> v4: banco antigo sem a tabela de negados, com a coluna signer e DHCP sem família.
     {
         sqlite3* raw = nullptr;
         CHECK(sqlite3_open16(path.c_str(), &raw) == SQLITE_OK);
         CHECK(sqlite3_exec(raw,
                            "DROP INDEX events_app; DROP TABLE denied_programs; "
                            "ALTER TABLE rule_programs RENAME COLUMN sha256 TO signer; "
+                           "UPDATE rules SET remote_addresses='' WHERE builtin_key LIKE 'dhcp%'; "
                            "UPDATE settings SET value='1' WHERE key='schema_version';",
                            nullptr, nullptr, nullptr) == SQLITE_OK);
         sqlite3_close(raw);
@@ -439,9 +472,19 @@ void TestDenied() {
         CHECK(db.LoadRules(false).size() == 12);  // regras mantidas
         CHECK(db.SetProgramHash(11, L"%SystemRoot%\\System32\\OpenSSH\\sshd.exe", L"ab"));
         CHECK(db.GetRule(11)->programs[0].sha256 == L"ab");  // coluna renomeada
-        CHECK(db.CountEvents() == 3);             // eventos mantidos
+        CHECK(db.CountEvents() == 4);             // eventos mantidos
         CHECK(db.LoadDeniedPrograms().empty());
         CHECK(db.DenyProgram(L"C:\\Jogos\\Jogo.exe"));
+        // v4: DHCP ganha o endereço remoto da sua família.
+        for (const fw::Rule& r : db.LoadRules(false)) {
+            if (r.builtinKey == L"dhcp-out" || r.builtinKey == L"dhcp-in") {
+                CHECK(r.remoteAddresses.size() == 1 && !r.remoteAddresses[0].v6 &&
+                      r.remoteAddresses[0].prefix == 0);
+            } else if (r.builtinKey == L"dhcpv6") {
+                CHECK(r.remoteAddresses.size() == 1 && r.remoteAddresses[0].v6 &&
+                      r.remoteAddresses[0].prefix == 0);
+            }
+        }
     }
 }
 
@@ -489,11 +532,38 @@ void TestEventHelpers() {
     CHECK(QueryDosDeviceW(L"C:", device, 1024) != 0);
     fw::DevicePathMapper mapper;
     const std::wstring sys = std::wstring(device) + L"\\windows\\system32\\curl.exe";
-    CHECK(mapper.ToDosPath(sys) == L"C:\\windows\\system32\\curl.exe");
+    // A WFP informa em minúsculas; sai a grafia real do arquivo.
+    CHECK(mapper.ToDosPath(sys) == L"C:\\Windows\\System32\\curl.exe");
     std::wstring lower = sys;
     for (auto& c : lower) c = static_cast<wchar_t>(towlower(c));
-    CHECK(mapper.ToDosPath(lower) == L"C:\\windows\\system32\\curl.exe");
+    CHECK(mapper.ToDosPath(lower) == L"C:\\Windows\\System32\\curl.exe");
+    CHECK(mapper.ToDosPath(lower) == L"C:\\Windows\\System32\\curl.exe");  // do cache
     CHECK(mapper.ToDosPath(L"\\device\\naoexiste\\x.exe") == L"\\device\\naoexiste\\x.exe");
+    // Arquivo que não existe: fica como veio.
+    CHECK(fw::ActualCasePath(L"c:\\nao\\existe\\x.exe") == L"c:\\nao\\existe\\x.exe");
+    CHECK(fw::ActualCasePath(L"").empty());
+    {
+        // Nome com acento e maiúsculas, consultado em minúsculas.
+        wchar_t tmp[MAX_PATH] = {};
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring file = std::wstring(tmp) + L"atfw-Ação-Teste.EXE";
+        HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        CHECK(h != INVALID_HANDLE_VALUE);
+        CloseHandle(h);
+        const std::wstring real = fw::ActualCasePath(fw::ProgramKey(file));
+        CHECK(real.ends_with(L"\\atfw-Ação-Teste.EXE"));
+        CHECK(fw::ProgramKey(real) == fw::ProgramKey(file));
+        DeleteFileW(file.c_str());
+    }
+
+    // Avisos do serviço com horário UTC no começo: vira hora local.
+    const std::wstring warning = fw::LocalizeLeadingTime(L"2026-12-19T20:23:01Z rule 5 deleted");
+    CHECK(warning.size() == 19 + std::wstring(L" rule 5 deleted").size());
+    CHECK(warning[10] == L' ' && warning.find(L'Z') == std::wstring::npos);
+    CHECK(warning.ends_with(L" rule 5 deleted"));
+    CHECK(fw::LocalizeLeadingTime(L"rule 5 is invalid") == L"rule 5 is invalid");
+    CHECK(fw::LocalizeLeadingTime(L"2026-12-19T20:23:01Z") == L"2026-12-19T20:23:01Z");
+    CHECK(fw::LocalizeLeadingTime(L"").empty());
 }
 
 std::string ErrorCode(const std::function<void()>& f) {

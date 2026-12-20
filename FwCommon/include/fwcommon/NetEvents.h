@@ -43,6 +43,9 @@ private:
     void Refresh();
     std::map<std::wstring, std::wstring> prefixes_;  // "\device\harddiskvolume3" (minúsculo) -> "C:"
     bool loaded_ = false;
+    // Caminho DOS como a WFP informa (minúsculo) -> grafia real (ActualCasePath), para não abrir
+    // o arquivo a cada bloqueio. Esvaziado quando passa do limite.
+    std::unordered_map<std::wstring, std::wstring> actualCase_;
 };
 
 // Assina os eventos CLASSIFY_DROP e entrega ao callback apenas os causados pelos filtros

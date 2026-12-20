@@ -1,5 +1,6 @@
 #include "fwcommon/NetEvents.h"
 
+#include "fwcommon/Text.h"
 #include "fwcommon/WfpError.h"
 
 #include <fwpmu.h>
@@ -105,7 +106,15 @@ std::wstring DevicePathMapper::ToDosPath(const std::wstring& devicePath) {
         for (const auto& [prefix, drive] : prefixes_) {
             if (lower.size() > prefix.size() && lower.compare(0, prefix.size(), prefix) == 0 &&
                 lower[prefix.size()] == L'\\') {
-                return drive + devicePath.substr(prefix.size());
+                // A WFP informa o caminho em minúsculas: mostra a grafia real do arquivo.
+                const std::wstring dos = drive + devicePath.substr(prefix.size());
+                if (const auto it = actualCase_.find(dos); it != actualCase_.end()) {
+                    return it->second;
+                }
+                if (actualCase_.size() >= 2000) {
+                    actualCase_.clear();
+                }
+                return actualCase_.emplace(dos, ActualCasePath(dos)).first->second;
             }
         }
     }
@@ -226,6 +235,18 @@ std::wstring LocalTimeText(const std::wstring& isoUtc) {
     }
     return std::format(L"{:04}-{:02}-{:02} {:02}:{:02}:{:02}", local.wYear, local.wMonth,
                        local.wDay, local.wHour, local.wMinute, local.wSecond);
+}
+
+std::wstring LocalizeLeadingTime(const std::wstring& text) {
+    // "AAAA-MM-DDTHH:MM:SSZ" (20 caracteres) seguido de espaço
+    constexpr size_t kLength = 20;
+    if (text.size() <= kLength || text[4] != L'-' || text[10] != L'T' || text[19] != L'Z' ||
+        text[kLength] != L' ') {
+        return text;
+    }
+    const std::wstring stamp = text.substr(0, kLength);
+    const std::wstring local = LocalTimeText(stamp);
+    return local == stamp ? text : local + text.substr(kLength);
 }
 
 }  // namespace fw

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Windows;
 using FwUI.Localization;
+using FwUI.Model;
 
 namespace FwUI.Services;
 
@@ -98,7 +99,7 @@ public static class Elevation
                 var args = request?["args"] as JsonObject ?? new JsonObject();
                 var result = client.Request(cmd, args);
                 done++;
-                notes.AddRange(Json.Strings(result, "warnings").Select(w => Loc.T("Status_Warning", w)));
+                notes.AddRange(Json.Strings(result, "warnings").Select(w => Loc.T("Status_Warning", Fmt.LocalizeLeadingTime(w))));
                 notes.AddRange(Json.Strings(result, "undenied")
                                    .Select(p => Loc.T("Apply_Undenied", p)));
             }

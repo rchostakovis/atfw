@@ -26,7 +26,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## O que existe hoje
 
-- **Banco**: schema **v3** (M6a: tabela `denied_programs`; M8: `rule_programs.sha256`); migração automática.
+- **Banco**: schema **v4** (M6a: tabela `denied_programs`; M8: `rule_programs.sha256`; v4: DHCP por família); migração automática.
 - **FwCommon** (lib): GUIDs do provider/sublayer; RAII da WFP (engine, transação); modelo de regra
   e conversão texto/JSON; tradução regra → filtros (app id, serviço por SID, portas, endereços, ICMP);
   banco SQLite (schema v1, regras padrão da tabela 7.1, eventos); monitor de eventos de rede;
@@ -35,7 +35,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   pipe `\\.\pipe\FwService` com autorização por token; log em `%ProgramData%\atfw\service.log`.
 - **FwCli** (`fw.exe`): `status`, `list`, `enable`, `disable`, `allow`, `delete`, `events [--follow]`, `deny`, `undeny`, `denied`, `panic [--dry-run]`,
   `test-run` (modo de teste sem serviço), `version`.
-- **FwTests**: testes de unidade sem administrador nem WFP (349 verificações).
+- **FwTests**: testes de unidade sem administrador nem WFP (377 verificações).
 - **FwUI** (WPF, .NET 10): roda sem elevação, na bandeja; assina os bloqueios e mostra o **aviso**
   (Liberar / Não liberar / Decidir depois; só saída, sem System/svchost); abas Regras, Programas negados,
   Bloqueios (agrupados, ao vivo) e Status; assistente de regra com a sugestão da SPEC 7.2; gravações
@@ -84,14 +84,18 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Pendências e melhorias anotadas
 
-- [ ] Mostrar a grafia real dos caminhos nos bloqueios (hoje em minúsculas).
+- [x] **Grafia real dos caminhos nos bloqueios** (2026-12-19): a WFP informa em minúsculas; o serviço pega o nome
+      que o sistema de arquivos guarda (`ActualCasePath`, com cache), só se diferir apenas em maiúsculas. Comparações
+      seguem pela chave em minúsculas; a dos negados no SQLite passou a usar `program_key()` (acentos inclusive).
+      Conferido na VM: `fw events` mostra `C:\Windows\System32\curl.exe`.
 - [~] ~~Identificar o serviço por trás de `svchost.exe` nos bloqueios~~: **não será feito** (decisão de
       2026-12-19). O evento da WFP não traz PID nem serviço; só daria por tentativa (tabela de sockets, como o
       `netstat -b`), sem garantia. O `svchost.exe` segue sem aviso; serviços são liberados com `svc:<nome>`.
 - [x] Caminhos com versão e pastas graváveis — resolvido na M8 pelo hash: caminho ou hash diferente = programa
       novo (sem "atualizar a regra", sem aviso de pasta gravável, sem assinatura digital).
-- [ ] DHCP v4 também gera filtros nas camadas IPv6 (e DHCPv6 nas IPv4): inofensivo, mas dá para limitar
-      por família.
+- [x] **DHCP por família de IP** (2026-12-19): DHCP (out/in) com endereço remoto `0.0.0.0/0` e DHCPv6 com `::/0`,
+      então o gerador não cria filtros na outra família. Bancos existentes migram (schema v4). Conferido na VM:
+      migração ok, 4 permissões a menos, `ipconfig /renew` funciona.
 - [ ] Proteção contra adulteração por **administrador** (hoje só contra processos sem elevação): ACL nos
       filtros WFP e no serviço restrita ao SYSTEM; vigiar mudanças na WFP (`FwpmFilterSubscribeChanges`)
       e recriar/avisar. Não impede um administrador determinado (conversa de 2026-12-19).
@@ -107,7 +111,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - [x] ~~Reconciliação conferir o **nome** dos nega-tudo de chave fixa~~ — não vamos fazer (2026-12-19): só
       afeta os filtros criados antes da tradução (`atfw: nega tudo`), sem efeito no funcionamento; um `fw panic`
       seguido de iniciar o serviço os recria em inglês.
-- [ ] Avisos do `fw status` com horário em UTC: mostrar na hora local.
+- [x] **Avisos com hora local** (2026-12-19): o serviço segue mandando UTC; o `fw status` e a FwUI trocam o horário
+      do começo do aviso pela hora local (`LocalizeLeadingTime`). Conferido na VM com o `fw status`.
 - [ ] Cliente do pipe não verifica se o servidor é mesmo o serviço (ex.: PID/conta do servidor).
 - [ ] FwUI sem testes automatizados: a lógica (Policy, Fmt, Notifier) poderia ganhar um projeto de testes C#.
       O teste manual usa o build Debug com `--demo-block` (bloqueios falsos) contra

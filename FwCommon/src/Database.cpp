@@ -88,6 +88,15 @@ constexpr const char* kSchemaV3 = R"sql(
 ALTER TABLE rule_programs RENAME COLUMN signer TO sha256;
 )sql";
 
+// DHCP limitado à sua família de IP (o endereço remoto "qualquer" de uma família só faz o
+// gerador pular as camadas da outra). Não mexe se o usuário já pôs endereços na regra.
+constexpr const char* kSchemaV4 = R"sql(
+UPDATE rules SET remote_addresses = '0.0.0.0/0'
+ WHERE builtin_key IN ('dhcp-out', 'dhcp-in') AND remote_addresses = '';
+UPDATE rules SET remote_addresses = '::/0'
+ WHERE builtin_key = 'dhcpv6' AND remote_addresses = '';
+)sql";
+
 // --- Helpers --------------------------------------------------------------
 
 std::string Utf8(const std::wstring& s) { return ToUtf8(s); }
@@ -221,6 +230,16 @@ Database Database::Open(const std::wstring& path) {
                                         raw ? sqlite3_errmsg(raw) : "out of memory"));
     }
     sqlite3_busy_timeout(raw, 5000);
+    // program_key(caminho): a mesma chave de ProgramKey (minúsculas também em letras acentuadas,
+    // o que o COLLATE NOCASE do SQLite não faz), para comparar caminhos de eventos e de negados.
+    sqlite3_create_function_v2(
+        raw, "program_key", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr,
+        [](sqlite3_context* ctx, int, sqlite3_value** argv) {
+            const auto* text = reinterpret_cast<const char*>(sqlite3_value_text(argv[0]));
+            const std::string key = ToUtf8(ProgramKey(FromUtf8(text ? text : "")));
+            sqlite3_result_text(ctx, key.c_str(), static_cast<int>(key.size()), SQLITE_TRANSIENT);
+        },
+        nullptr, nullptr, nullptr);
     db.Exec("PRAGMA foreign_keys = ON;");
     db.Exec("PRAGMA journal_mode = WAL;");
 
@@ -295,6 +314,9 @@ void Database::Migrate() {
         }
         if (version < 3) {
             Exec(kSchemaV3);
+        }
+        if (version < 4) {
+            Exec(kSchemaV4);
         }
         Statement s(db_,
                     "INSERT INTO settings(key, value) VALUES('schema_version', ?1) "
@@ -597,9 +619,9 @@ std::vector<DeniedProgram> Database::LoadDeniedPrograms() const {
     Statement s(db_, R"sql(
         SELECT d.path, d.denied_at,
                coalesce((SELECT max(e.time) FROM events e
-                         WHERE e.app_path = d.path COLLATE NOCASE), ''),
+                         WHERE program_key(e.app_path) = d.path), ''),
                (SELECT count(*) FROM events e
-                WHERE e.app_path = d.path COLLATE NOCASE AND e.time >= d.denied_at)
+                WHERE program_key(e.app_path) = d.path AND e.time >= d.denied_at)
         FROM denied_programs d
         ORDER BY d.path)sql");
     std::vector<DeniedProgram> out;

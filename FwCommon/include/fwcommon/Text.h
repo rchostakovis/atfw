@@ -18,4 +18,9 @@ bool FileExists(const std::wstring& path);
 // eventos). Vazio se não sobrar nada.
 std::wstring ProgramKey(const std::wstring& path);
 
+// Grafia real de um caminho existente ("c:\\program files\\x.exe" -> "C:\\Program Files\\x.exe"),
+// pelo nome que o sistema de arquivos guarda. Só troca maiúsculas/minúsculas: se o arquivo não
+// existir ou o caminho final for outro (junção, link simbólico), devolve o caminho recebido.
+std::wstring ActualCasePath(const std::wstring& path);
+
 }  // namespace fw

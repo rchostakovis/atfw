@@ -19,6 +19,22 @@ public static class Fmt
             : isoUtc;
     }
 
+    /// <summary>
+    /// Aviso do serviço que começa com o horário ISO UTC ("2026-12-19T20:23:01Z texto"): troca esse
+    /// horário pela hora local (igual a fw::LocalizeLeadingTime no C++).
+    /// </summary>
+    public static string LocalizeLeadingTime(string text)
+    {
+        const int length = 20;  // "AAAA-MM-DDTHH:MM:SSZ"
+        if (text.Length <= length || text[4] != '-' || text[10] != 'T' || text[19] != 'Z' || text[length] != ' ')
+        {
+            return text;
+        }
+        var stamp = text[..length];
+        var local = LocalTime(stamp);
+        return local == stamp ? text : local + text[length..];
+    }
+
     public static string ProtocolName(int protocol) => protocol switch
     {
         1 => "ICMP",

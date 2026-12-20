@@ -116,7 +116,8 @@ void PrintWarnings(const fw::Json& result) {
     }
     for (const auto& w : *it) {
         if (w.is_string()) {
-            std::wprintf(L"warning: %s\n", fw::FromUtf8(w.get<std::string>()).c_str());
+            std::wprintf(L"warning: %s\n",
+                         fw::LocalizeLeadingTime(fw::FromUtf8(w.get<std::string>())).c_str());
         }
     }
 }

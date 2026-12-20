@@ -337,7 +337,7 @@ public partial class MainWindow : Window
             Line("Status_Blocks", Loc.T("Status_BlocksValue", Json.Int(s, "events"))),
             connection,
         };
-        lines.AddRange(Json.Strings(s, "warnings").Select(w => Loc.T("Status_Warning", w)));
+        lines.AddRange(Json.Strings(s, "warnings").Select(w => Loc.T("Status_Warning", Fmt.LocalizeLeadingTime(w))));
         StatusDetails.Text = string.Join("\n", lines);
     }
 

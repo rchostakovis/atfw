@@ -73,4 +73,36 @@ std::wstring ProgramKey(const std::wstring& path) {
     return key;
 }
 
+std::wstring ActualCasePath(const std::wstring& path) {
+    if (path.empty()) {
+        return path;
+    }
+    HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return path;
+    }
+    std::wstring actual(MAX_PATH, L'\0');
+    DWORD len = GetFinalPathNameByHandleW(file, actual.data(), static_cast<DWORD>(actual.size()),
+                                          FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (len >= actual.size()) {
+        actual.resize(len + 1);
+        len = GetFinalPathNameByHandleW(file, actual.data(), static_cast<DWORD>(actual.size()),
+                                        FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    }
+    CloseHandle(file);
+    if (len == 0 || len >= actual.size()) {
+        return path;
+    }
+    actual.resize(len);
+    if (actual.starts_with(L"\\\\?\\UNC\\")) {
+        actual = L"\\" + actual.substr(7);  // \\?\UNC\srv\x -> \\srv\x
+    } else if (actual.starts_with(L"\\\\?\\")) {
+        actual = actual.substr(4);
+    }
+    // Só a grafia muda; outro caminho (junção, link) mudaria a identidade do programa.
+    return ProgramKey(actual) == ProgramKey(path) ? actual : path;
+}
+
 }  // namespace fw

@@ -200,6 +200,7 @@ Notas:
 - **Sem regras para programas do usuário** (decidido em 2026-12-18). HTTP, HTTPS, SSH, FTP e e-mail saíram da tabela: cada programa é liberado pelo usuário, a partir do aviso de bloqueio.
 - **DNS** usa TCP e UDP (respostas grandes caem para TCP). Navegadores com DNS próprio/DoH usam 443 e entram na regra do navegador.
 - **DHCP de entrada** é necessário porque as respostas do servidor DHCP (broadcast) podem não casar com o fluxo de saída.
+- As regras de DHCP têm endereço remoto "qualquer" da sua família (`0.0.0.0/0` no DHCP, `::/0` no DHCPv6), para não gerar filtros nas camadas da outra família.
 - A lista de tipos ICMPv6 e o tratamento de DHCP devem ser **validados em VM** (máquina precisa obter IP v4/v6 e resolver nomes com o firewall ativo).
 
 ### 7.2 Sugestões do assistente ao liberar

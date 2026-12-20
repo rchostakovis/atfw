@@ -1,5 +1,7 @@
 #include "fwcommon/DefaultRules.h"
 
+#include "fwcommon/RuleText.h"
+
 
 namespace fw {
 
@@ -40,6 +42,7 @@ std::vector<Rule> DefaultRules() {
              Category::System, Direction::Out, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(67)};
     r.localPorts = {P::Single(68)};
+    r.remoteAddresses = {ParseIpNetwork(L"0.0.0.0/0")};  // só IPv4: sem filtros nas camadas IPv6
     rules.push_back(r);
 
     r = Make(L"dhcp-in", L"DHCP (in)",
@@ -47,12 +50,14 @@ std::vector<Rule> DefaultRules() {
              Category::System, Direction::In, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(67)};
     r.localPorts = {P::Single(68)};
+    r.remoteAddresses = {ParseIpNetwork(L"0.0.0.0/0")};  // só IPv4
     rules.push_back(r);
 
     r = Make(L"dhcpv6", L"DHCPv6", L"IPv6 address configuration via DHCPv6.", Category::System,
              Direction::Both, dhcp, Protocol::Udp);
     r.remotePorts = {P::Single(547)};
     r.localPorts = {P::Single(546)};
+    r.remoteAddresses = {ParseIpNetwork(L"::/0")};  // só IPv6: sem filtros nas camadas IPv4
     rules.push_back(r);
 
     r = Make(L"icmpv6", L"Essential ICMPv6",

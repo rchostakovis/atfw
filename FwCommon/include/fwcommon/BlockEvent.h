@@ -37,4 +37,8 @@ std::wstring ProtocolName(std::uint8_t protocol);
 // Converte o horário ISO UTC para a hora local "AAAA-MM-DD HH:MM:SS" (ou o texto original).
 std::wstring LocalTimeText(const std::wstring& isoUtc);
 
+// Aviso do serviço que começa com o horário ISO UTC ("2026-12-19T20:23:01Z texto"): troca esse
+// horário pela hora local. Outros textos voltam iguais.
+std::wstring LocalizeLeadingTime(const std::wstring& text);
+
 }  // namespace fw
