@@ -21,9 +21,16 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Próximo passo
 
-1. Testar o instalador na VM ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)); depois, o resto da distribuição
-   ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI autocontida ou não, build das versões.
-2. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
+1. Testar o instalador na VM passo a passo ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)): ele já foi usado
+   na VM nas instalações do dia 2026-12-20, mas o roteiro formal (upgrade, desinstalar, downgrade etc.) não
+   foi seguido. Depois, o resto da distribuição ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI
+   autocontida ou não, build das versões e rotina de publicação. O workflow do GitHub Actions
+   (`.github/workflows/build.yml`) está escrito, mas **fica fora do git** até a rotina ser definida.
+2. Ideias discutidas para os programas do Windows (2026-12-20), não feitas: mostrar o app por trás de
+   hospedeiros como o `backgroundTaskHost.exe` (pacote do app no evento WFP, regra por `ALE_PACKAGE_ID`)
+   e usar as regras do Firewall do Windows (~1100 no registro, `FirewallPolicy\FirewallRules`) como
+   referência para as sugestões do assistente.
+3. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
    ou uma das pendências.
 
 ## O que existe hoje
@@ -189,6 +196,13 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 - **2026-12-19 (tarde):** AtfwUI multilíngue (inglês padrão, pt-BR, espanhol), fora das etapas. **M7a aceita**
   na VM. M7b implementada (filtros persistentes e de boot, reconciliação, `uninstall` remove os filtros,
   `test-run` recusa com o firewall instalado) e **aceita** na VM ([TESTE-M7b.md](TESTE-M7b.md)).
+- **2026-12-20:** M8/M8b aceitas; troca de nomes (atfw.exe, AtfwService, AtfwUI) conferida na VM.
+  Distribuição discutida ([DISTRIBUICAO.md](DISTRIBUICAO.md)); instalador com Inno Setup 7 (`7963eb2`);
+  manual do usuário em 3 idiomas (`0531776`); avisos menos repetitivos (`5c60a3c`) e descrição do
+  programa no aviso (`67ba756`), ambos conferidos na VM; tudo enviado ao GitHub. Na VM, o NAT do
+  Default Switch do Hyper-V travou (sem rede mesmo com `atfw panic`); trocar a VM para o switch externo
+  "Internet" resolveu: **antes de culpar o atfw, testar a rede com ele desligado**. Regra de ping é de
+  catálogo e vem desligada (`atfw enable "Ping (IPv4)"`).
 
 ## Ambiente de desenvolvimento
 
