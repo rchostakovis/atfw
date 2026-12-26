@@ -10,6 +10,21 @@
   <data name="Menu_Manual" xml:space="preserve"><value>Manual do usuário</value></data>
   <data name="Tray_Active" xml:space="preserve"><value>Another Tiny Firewall: ativo</value></data>
   <data name="Tray_NoService" xml:space="preserve"><value>Another Tiny Firewall: sem conexão com o serviço</value></data>
+  <data name="Tray_Lockdown" xml:space="preserve"><value>Another Tiny Firewall: TUDO BLOQUEADO</value></data>
+  <data name="Btn_Lockdown" xml:space="preserve"><value>Bloquear tudo</value></data>
+  <data name="Btn_BackToNormal" xml:space="preserve"><value>Voltar ao normal</value></data>
+  <data name="Lockdown_On" xml:space="preserve"><value>Tudo bloqueado: nenhum programa usa a rede, nem os liberados, até você voltar ao normal.</value></data>
+  <data name="Mode_Normal" xml:space="preserve"><value>De volta ao normal: suas regras voltaram a valer.</value></data>
+  <data name="Lockdown_Help" xml:space="preserve"><value>Emergência: corta a rede de todos os programas de uma vez. Suas regras são mantidas.</value></data>
+  <data name="Lockdown_HelpHotkey" xml:space="preserve"><value>Emergência: corta a rede de todos os programas de uma vez ({0}, em qualquer programa). Suas regras são mantidas.</value></data>
+  <data name="Lockdown_Failed" xml:space="preserve"><value>NÃO foi possível bloquear tudo. Por segurança, desligue o cabo ou o Wi-Fi.&#10;&#10;{0}</value></data>
+  <data name="Tray_AllowAll" xml:space="preserve"><value>Another Tiny Firewall: TUDO LIBERADO</value></data>
+  <data name="Btn_AllowAll" xml:space="preserve"><value>Liberar tudo…</value></data>
+  <data name="AllowAll_On" xml:space="preserve"><value>Tudo liberado: o atfw não está protegendo este computador até você voltar ao normal ou reiniciar.</value></data>
+  <data name="AllowAll_Confirm" xml:space="preserve"><value>Liberar tudo? Qualquer programa, até um malicioso, poderá usar a rede, nos dois sentidos, sem regra e sem avisos.&#10;&#10;Vale até você clicar em "Voltar ao normal" ou o computador reiniciar. Suas regras são mantidas.</value></data>
+  <data name="Opt_Hotkey" xml:space="preserve"><value>Atalho para bloquear tudo:</value></data>
+  <data name="Hotkey_None" xml:space="preserve"><value>Nenhum</value></data>
+  <data name="Hotkey_InUse" xml:space="preserve"><value>Já usado por outro programa: escolha outro.</value></data>
   <data name="Btn_Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="Btn_AllowEllipsis" xml:space="preserve"><value>Liberar…</value></data>
   <data name="Btn_DontAllow" xml:space="preserve"><value>Não liberar</value></data>

@@ -294,6 +294,19 @@ int Database::SchemaVersion() const {
     return s.Step() ? std::stoi(Utf8(s.Text(0))) : 0;
 }
 
+std::wstring Database::GetSetting(const std::wstring& key) const {
+    Statement s(db_, "SELECT value FROM settings WHERE key = ?1");
+    s.Bind(1, key);
+    return s.Step() ? s.Text(0) : std::wstring();
+}
+
+void Database::SetSetting(const std::wstring& key, const std::wstring& value) {
+    Statement s(db_,
+                "INSERT INTO settings(key, value) VALUES(?1, ?2) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+    s.Bind(1, key).Bind(2, value).Step();
+}
+
 void Database::Migrate() {
     const int version = SchemaVersion();
     if (version > kSchemaVersion) {

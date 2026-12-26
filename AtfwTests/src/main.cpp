@@ -874,6 +874,69 @@ void TestCore() {
     core.Stop();
 }
 
+// Bloqueio total: liga sem administrador, desliga só com; fica gravado; não mexe nas regras.
+void TestLockdown() {
+    using fw::Json;
+    const Json none = Json::object();
+    CHECK(!fw::IsMutatingCommand("lockdown") && fw::IsMutatingCommand("endLockdown"));
+    {
+        fwsvc::FirewallCore core({TempDbPath(L"lockdown"), false, false});
+        core.Start();
+        CHECK(core.CurrentMode() == fwsvc::Mode::Normal && core.Handle("status", none, false)["mode"] == "normal");
+        CHECK(core.Handle("lockdown", none, false)["changed"] == true);
+        CHECK(core.Handle("lockdown", none, false)["changed"] == false);
+        CHECK(core.CurrentMode() == fwsvc::Mode::Lockdown && core.Handle("status", none, false)["mode"] == "lockdown");
+        CHECK(core.Handle("status", none, false)["rulesEnabled"] == 6);
+        CHECK(ErrorCode([&] { core.Handle("endLockdown", none, false); }) == "forbidden");
+        CHECK(core.CurrentMode() == fwsvc::Mode::Lockdown);
+        core.Stop();
+    }
+    fwsvc::FirewallCore core({TempDbPathNoReset(L"lockdown"), false, false});
+    core.Start();
+    CHECK(core.CurrentMode() == fwsvc::Mode::Lockdown);  // continua depois de reiniciar o serviço
+    CHECK(core.Handle("endLockdown", none, true)["mode"] == "normal");
+    CHECK(core.CurrentMode() == fwsvc::Mode::Normal);
+    core.Stop();
+    core.Start();
+    CHECK(core.CurrentMode() == fwsvc::Mode::Normal);
+    core.Stop();
+}
+
+// Liberar tudo: ligar exige administrador, desligar não; não fica gravado; não desfaz o bloqueio.
+void TestAllowAll() {
+    using fw::Json;
+    using fwsvc::Mode;
+    const auto specs = fw::BuildAllowAllFilters();
+    CHECK(specs.size() == 4);
+    const auto block = fw::BuildBlockAllFilters();
+    for (size_t i = 0; i < specs.size(); ++i) {
+        CHECK(specs[i].action == fw::Action::Permit && specs[i].conditions.empty());
+        CHECK(specs[i].layer == block[i].layer && specs[i].weight > block[i].weight);
+        CHECK(specs[i].lifetime == fw::Lifetime::Session);
+    }
+
+    const Json none = Json::object();
+    CHECK(fw::IsMutatingCommand("allowAll") && !fw::IsMutatingCommand("endAllowAll"));
+    fwsvc::FirewallCore core({TempDbPath(L"allowall"), false, false});
+    core.Start();
+    CHECK(ErrorCode([&] { core.Handle("allowAll", none, false); }) == "forbidden");
+    CHECK(core.CurrentMode() == Mode::Normal);
+    CHECK(core.Handle("allowAll", none, true)["mode"] == "allowAll");
+    CHECK(core.Handle("endLockdown", none, true)["changed"] == false);
+    CHECK(core.Handle("endAllowAll", none, false)["mode"] == "normal");
+    // Bloquear tudo vence o liberar tudo, e o endAllowAll (sem administrador) não o desfaz.
+    core.Handle("allowAll", none, true);
+    CHECK(core.Handle("lockdown", none, false)["mode"] == "lockdown");
+    CHECK(core.Handle("endAllowAll", none, false)["changed"] == false);
+    CHECK(core.CurrentMode() == Mode::Lockdown);
+    // Reiniciar o serviço volta ao normal, mesmo vindo de um bloqueio total.
+    CHECK(core.Handle("allowAll", none, true)["mode"] == "allowAll");
+    core.Stop();
+    core.Start();
+    CHECK(core.CurrentMode() == Mode::Normal);
+    core.Stop();
+}
+
 void TestProgramCheck() {
     // SHA-256 conhecido ("abc") e arquivo inexistente.
     const std::filesystem::path dir =
@@ -1048,6 +1111,8 @@ int wmain() {
         {L"protocolo JSON", TestProtocolJson},
         {L"cliente: servidor do pipe é o serviço", TestPipeServerCheck},
         {L"núcleo do serviço (sem WFP)", TestCore},
+        {L"bloqueio total", TestLockdown},
+        {L"liberar tudo", TestAllowAll},
         {L"executáveis: hash e conferência (M8)", TestProgramCheck},
     };
 

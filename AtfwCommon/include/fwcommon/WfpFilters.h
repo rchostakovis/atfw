@@ -62,6 +62,10 @@ struct FilterSpec {
 // Persistent e BootTime usam as chaves fixas de Guids.h (kBlockAllKeys / kBootBlockKeys).
 std::vector<FilterSpec> BuildBlockAllFilters(Lifetime lifetime = Lifetime::Session);
 
+// "Liberar tudo" (SPEC 5.9): 4 filtros PERMIT sem condições, um por camada, sempre de sessão (somem
+// com o serviço).
+std::vector<FilterSpec> BuildAllowAllFilters();
+
 // Filtros PERMIT de uma regra: um por programa e por camada. Lança std::invalid_argument se a
 // regra for inconsistente (ex.: portas com protocolo que não é TCP/UDP). Programas que não podem
 // ser usados agora (executável ausente, serviço inexistente) são pulados com um aviso em

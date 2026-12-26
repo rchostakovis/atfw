@@ -1,6 +1,6 @@
 # Progresso do projeto
 
-Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-20**.
+Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-26**.
 
 ## Situação das etapas (SPEC seção 11)
 
@@ -21,6 +21,7 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Próximo passo
 
+0. Testar na VM o **bloquear tudo** e o **liberar tudo** ([TESTE-BLOQUEIO-TOTAL.md](TESTE-BLOQUEIO-TOTAL.md)), feito em 2026-12-26.
 1. Testar o instalador na VM passo a passo ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)): ele já foi usado
    na VM nas instalações do dia 2026-12-20, mas o roteiro formal (upgrade, desinstalar, downgrade etc.) não
    foi seguido. Depois, o resto da distribuição ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI
@@ -183,6 +184,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       Só informativo; o texto vem do arquivo e não é verificado. Próximos candidatos discutidos: app por trás
       de hospedeiros (backgroundTaskHost, pelo pacote do app no WFP) e consultar as regras do Firewall do
       Windows como referência.
+- [ ] **Bloqueio total** (2026-12-26, SPEC 5.8): **Bloquear tudo** / **Voltar ao normal** na AtfwUI (janela e
+      bandeja), atalho global (padrão `Ctrl+Alt+Shift+B`) e `atfw lockdown [off]`. Testado no host sem WFP;
+      **aguardando o teste na VM** ([TESTE-BLOQUEIO-TOTAL.md](TESTE-BLOQUEIO-TOTAL.md)).
+- [ ] **Liberar tudo** (2026-12-26, SPEC 5.9): na AtfwUI, com confirmação e UAC; temporário (acaba ao reiniciar).
+      **Aguardando o teste na VM** (mesmo roteiro).
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 
@@ -203,6 +209,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   Default Switch do Hyper-V travou (sem rede mesmo com `atfw panic`); trocar a VM para o switch externo
   "Internet" resolveu: **antes de culpar o atfw, testar a rede com ele desligado**. Regra de ping é de
   catálogo e vem desligada (`atfw enable "Ping (IPv4)"`).
+
+- **2026-12-26:** bloquear tudo (botão de pânico, com atalho global) e liberar tudo, aguardando o teste na VM.
 
 ## Ambiente de desenvolvimento
 

@@ -2,6 +2,8 @@
 # Família: o mesmo escudo, uma cor e um símbolo por executável.
 #   AtfwUI.ico       escudo azul com um muro de tijolos (a interface)
 #   AtfwUI-off.ico   o mesmo em cinza (bandeja sem conexão com o serviço)
+#   AtfwUI-locked.ico o mesmo em vermelho (bandeja com o bloqueio total ligado)
+#   AtfwUI-open.ico   o mesmo em laranja (bandeja com tudo liberado)
 #   atfw.ico         escudo grafite com ">_" (linha de comando)
 #   AtfwService.ico  escudo verde-azulado com uma engrenagem (serviço)
 # Uso: powershell -ExecutionPolicy Bypass -File tools\icons\make-icons.ps1 [-Preview <png>]
@@ -45,6 +47,8 @@ function Write-Ico([string]$path, $bitmaps) {
 $icons = @(
     @{ Name = 'AtfwUI';      Kind = 'bricks'; Top = '#3D8BFD'; Bottom = '#0B4AA8'; Edge = '#08377D' },
     @{ Name = 'AtfwUI-off';  Kind = 'bricks'; Top = '#A7ADB4'; Bottom = '#5F666D'; Edge = '#454B51' },
+    @{ Name = 'AtfwUI-locked'; Kind = 'bricks'; Top = '#F0524F'; Bottom = '#A31515'; Edge = '#6E0D0D' },
+    @{ Name = 'AtfwUI-open'; Kind = 'bricks'; Top = '#FFB03A'; Bottom = '#C75B00'; Edge = '#8A3F00' },
     @{ Name = 'atfw';        Kind = 'prompt'; Top = '#5B6B75'; Bottom = '#263238'; Edge = '#161E22' },
     @{ Name = 'AtfwService'; Kind = 'gear';   Top = '#26A69A'; Bottom = '#00695C'; Edge = '#004D40' }
 )

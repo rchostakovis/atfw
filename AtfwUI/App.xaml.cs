@@ -29,15 +29,24 @@ public partial class App : Application
     private Forms.NotifyIcon? _tray;
     private System.Drawing.Icon? _trayIconOn;
     private System.Drawing.Icon? _trayIconOff;
+    private System.Drawing.Icon? _trayIconLocked;
+    private System.Drawing.Icon? _trayIconOpen;
     private MainWindow? _main;
     private Forms.ToolStripItem? _trayOpen;
     private Forms.ToolStripItem? _trayExit;
     private Forms.ToolStripItem? _trayManual;
+    private Forms.ToolStripMenuItem? _trayLockdown;
+    private Forms.ToolStripItem? _trayAllowAll;
+    private Forms.ToolStripItem? _trayNormal;
+    private LockdownHotkey? _hotkey;
     private bool _connected;
 
     public Notifier Notifier { get; } = new();
     public EventSubscription Subscription { get; } = new();
     public bool Exiting { get; private set; }
+    /// <summary>Normal, bloquear tudo ou liberar tudo, segundo o serviço.</summary>
+    public FirewallMode Mode { get; private set; }
+    public LockdownHotkey Hotkey => _hotkey!;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -90,12 +99,15 @@ public partial class App : Application
             _showEvent, (_, _) => Dispatcher.BeginInvoke(ShowMain), null, Timeout.Infinite, false);
 
         Autostart.Refresh();
+        _hotkey = new LockdownHotkey();
+        _hotkey.Pressed += OnHotkey;
         CreateTray();
         _main = new MainWindow(this);
         Notifier.DecisionMade += () => _ = _main.RefreshCurrentAsync();
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         Subscription.EventReceived += ev => Dispatcher.BeginInvoke(() => OnBlock(ev));
         Subscription.ConnectionChanged += connected => Dispatcher.BeginInvoke(() => SetTrayState(connected));
+        Subscription.ModeReceived += mode => Dispatcher.BeginInvoke(() => SetMode(mode));
         Subscription.Start();
 
         if (!args.Contains("--tray"))
@@ -150,15 +162,118 @@ public partial class App : Application
         _main?.OnBlock(e);
     }
 
+    // --- Bloquear tudo e liberar tudo ---------------------------------------------------------------
+
+    /// <summary>Bloqueia tudo, na hora e sem UAC. Uma falha não pode passar despercebida.</summary>
+    public async Task StartLockdownAsync()
+    {
+        try
+        {
+            await Task.Run(() => PipeClient.Call("lockdown"));
+            SetMode(FirewallMode.Lockdown);
+        }
+        catch (ServiceException ex)
+        {
+            ShowMain();
+            MessageBox.Show(_main!, Loc.T("Lockdown_Failed", ex.Message), "Firewall",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>Libera tudo até voltar ao normal ou o serviço parar (confirmação e UAC).</summary>
+    public async Task StartAllowAllAsync()
+    {
+        ShowMain();
+        if (MessageBox.Show(_main!, Loc.T("AllowAll_Confirm"), "Firewall", MessageBoxButton.YesNo,
+                            MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
+            await Elevation.ApplyAsync(Elevation.Request("allowAll", new System.Text.Json.Nodes.JsonObject())))
+        {
+            SetMode(FirewallMode.AllowAll);
+        }
+    }
+
+    /// <summary>Volta ao normal. Só desfazer o bloqueio total exige administrador (UAC).</summary>
+    public async Task BackToNormalAsync()
+    {
+        if (Mode == FirewallMode.Lockdown)
+        {
+            if (await Elevation.ApplyAsync(Elevation.Request("endLockdown", new System.Text.Json.Nodes.JsonObject())))
+            {
+                SetMode(FirewallMode.Normal);
+            }
+            return;
+        }
+        try
+        {
+            await Task.Run(() => PipeClient.Call("endAllowAll"));
+            SetMode(FirewallMode.Normal);
+        }
+        catch (ServiceException ex)
+        {
+            ShowMain();
+            MessageBox.Show(_main!, Loc.T("Apply_Failed", ex.Message), "Firewall",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    // O atalho só bloqueia; já bloqueado, mostra a janela, onde está o botão de voltar ao normal.
+    private void OnHotkey()
+    {
+        if (Mode == FirewallMode.Lockdown)
+        {
+            ShowMain();
+        }
+        else
+        {
+            _ = StartLockdownAsync();
+        }
+    }
+
+    private void SetMode(FirewallMode mode)
+    {
+        if (Mode == mode)
+        {
+            return;
+        }
+        Mode = mode;
+        Notifier.Paused = mode != FirewallMode.Normal;
+        SetTrayState(_connected);
+        _main?.UpdateMode();
+        _tray?.ShowBalloonTip(5000, "Another Tiny Firewall", Loc.T(mode switch
+                              {
+                                  FirewallMode.Lockdown => "Lockdown_On",
+                                  FirewallMode.AllowAll => "AllowAll_On",
+                                  _ => "Mode_Normal",
+                              }),
+                              mode == FirewallMode.Normal ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.Warning);
+    }
+
+    /// <summary>Atalho trocado: atualiza o texto do menu.</summary>
+    public void RefreshHotkeyText()
+    {
+        if (_trayLockdown is not null)
+        {
+            _trayLockdown.ShortcutKeyDisplayString = Hotkey.DisplayText;
+        }
+    }
+
     private void CreateTray()
     {
         var menu = new Forms.ContextMenuStrip();
         _trayOpen = menu.Items.Add(Loc.T("Tray_Open"), null, (_, _) => ShowMain());
         _trayManual = menu.Items.Add(Loc.T("Menu_Manual"), null, (_, _) => Manual.Open());
         menu.Items.Add(new Forms.ToolStripSeparator());
+        _trayLockdown = new Forms.ToolStripMenuItem(Loc.T("Btn_Lockdown"), null, (_, _) => _ = StartLockdownAsync());
+        menu.Items.Add(_trayLockdown);
+        _trayAllowAll = menu.Items.Add(Loc.T("Btn_AllowAll"), null, (_, _) => _ = StartAllowAllAsync());
+        _trayNormal = menu.Items.Add(Loc.T("Btn_BackToNormal"), null, (_, _) => _ = BackToNormalAsync());
+        RefreshHotkeyText();
+        menu.Items.Add(new Forms.ToolStripSeparator());
         _trayExit = menu.Items.Add(Loc.T("Tray_Exit"), null, (_, _) => ExitApp());
         _trayIconOn = LoadTrayIcon("AtfwUI.Tray.ico");
         _trayIconOff = LoadTrayIcon("AtfwUI.TrayOff.ico");
+        _trayIconLocked = LoadTrayIcon("AtfwUI.TrayLocked.ico");
+        _trayIconOpen = LoadTrayIcon("AtfwUI.TrayOpen.ico");
         _tray = new Forms.NotifyIcon
         {
             Icon = _trayIconOff,
@@ -175,9 +290,17 @@ public partial class App : Application
         _connected = connected;
         if (_tray is not null)
         {
-            _tray.Text = Loc.T(connected ? "Tray_Active" : "Tray_NoService");
-            _tray.Icon = connected ? _trayIconOn : _trayIconOff;
+            (_tray.Text, _tray.Icon) = (connected, Mode) switch
+            {
+                (false, _) => (Loc.T("Tray_NoService"), _trayIconOff),
+                (_, FirewallMode.Lockdown) => (Loc.T("Tray_Lockdown"), _trayIconLocked),
+                (_, FirewallMode.AllowAll) => (Loc.T("Tray_AllowAll"), _trayIconOpen),
+                _ => (Loc.T("Tray_Active"), _trayIconOn),
+            };
         }
+        if (_trayLockdown is not null) _trayLockdown.Enabled = Mode != FirewallMode.Lockdown;
+        if (_trayAllowAll is not null) _trayAllowAll.Enabled = Mode == FirewallMode.Normal;
+        if (_trayNormal is not null) _trayNormal.Enabled = Mode != FirewallMode.Normal;
     }
 
     // Ícone embutido no tamanho pequeno do sistema (16 px a 100%, maior com DPI alto).
@@ -193,6 +316,9 @@ public partial class App : Application
         if (_trayOpen is not null) _trayOpen.Text = Loc.T("Tray_Open");
         if (_trayExit is not null) _trayExit.Text = Loc.T("Tray_Exit");
         if (_trayManual is not null) _trayManual.Text = Loc.T("Menu_Manual");
+        if (_trayLockdown is not null) _trayLockdown.Text = Loc.T("Btn_Lockdown");
+        if (_trayAllowAll is not null) _trayAllowAll.Text = Loc.T("Btn_AllowAll");
+        if (_trayNormal is not null) _trayNormal.Text = Loc.T("Btn_BackToNormal");
         SetTrayState(_connected);
         Notifier.RefreshTexts();
     }
@@ -226,6 +352,7 @@ public partial class App : Application
         Exiting = true;
         _showWait?.Unregister(null);
         _showEvent?.Dispose();
+        _hotkey?.Dispose();
         Subscription.Dispose();
         Notifier.Close();
         if (_tray is not null)
@@ -235,6 +362,8 @@ public partial class App : Application
         }
         _trayIconOn?.Dispose();
         _trayIconOff?.Dispose();
+        _trayIconLocked?.Dispose();
+        _trayIconOpen?.Dispose();
         _main?.Close();
         _instance?.Dispose();
         base.OnExit(e);

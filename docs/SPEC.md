@@ -144,6 +144,27 @@ Várias portas ou vários programas numa regra → vários filtros (ou várias c
 - O Firewall do Windows pode continuar ligado. Entre sublayers, BLOCK vence PERMIT; então nosso "nega tudo" prevalece sobre as permissões dele, e os bloqueios dele continuam valendo.
 - Exceção conhecida: filtros com *hard permit* (`FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT`) em outras sublayers podem passar por cima do nosso bloqueio. Documentar e, se necessário, detectar/listar na interface.
 
+### 5.8 Bloqueio total (2026-12-26)
+
+Botão de pânico do usuário: corta a rede de tudo, até dos programas liberados. É o contrário do `atfw panic`, que desliga o firewall.
+
+- Ligado, a reconciliação só cria as permissões das regras de **loopback**; as demais (inclusive DHCP e DNS) ficam de fora. As regras no banco não mudam, e uma regra criada durante o bloqueio só vale depois dele.
+- O estado fica no banco (`settings.lockdown`): continua depois de reiniciar o serviço ou o computador, até o usuário desligar.
+- **Ligar não exige administrador** (só restringe, e a emergência não pode esperar o UAC); **desligar exige**, para um malware não desfazer o bloqueio. Consequência aceita: qualquer programa do usuário consegue cortar a rede.
+- Conexões já abertas: a WFP reautoriza os fluxos quando os filtros das camadas ALE mudam (a confirmar na VM).
+
+---
+
+### 5.9 Liberar tudo (2026-12-26)
+
+O oposto do bloqueio total: tudo passa, nos dois sentidos, sem regra e sem avisos (para diagnosticar ou resolver algo rápido). Exceção temporária e consciente ao princípio 1 da seção 2.
+
+- São 4 filtros PERMIT sem condições (um por camada) na sessão **dinâmica** do serviço, junto com os das regras. O Firewall do Windows continua valendo.
+- **Não fica gravado:** se o serviço parar ou o computador reiniciar, volta ao normal. Se o serviço cair, a rede fica bloqueada, como sempre.
+- **Ligar exige administrador** (e a AtfwUI pede confirmação); **desligar não** (só restringe).
+- Bloquear tudo vence: ligado durante o liberar tudo, toma o lugar dele, e o "Voltar ao normal" leva sempre às regras.
+- Diferença do `atfw panic`: o serviço, o nega-tudo e os filtros de boot continuam instalados.
+
 ---
 
 ## 6. Modelo de regras
@@ -233,7 +254,8 @@ Decidido em 2026-12-19 (M8): um programa liberado é identificado pelo **caminho
 
 - Nome: `\\.\pipe\AtfwService`.
 - Mensagens JSON delimitadas por linha (`nlohmann-json` no C++, `System.Text.Json` no C#).
-- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a), `clearEvents` (apaga o registro de bloqueios; exige administrador elevado, para um programa comum não apagar os próprios rastros).
+- Tipos de mensagem iniciais: `listRules`, `setRuleEnabled`, `addRule`, `updateRule`, `deleteRule`, `listEvents`, `subscribeEvents`, `status`, `listDenied`, `denyProgram`, `undenyProgram` (M6a), `clearEvents` (apaga o registro de bloqueios; exige administrador elevado, para um programa comum não apagar os próprios rastros), `lockdown` (bloqueio total; não exige elevação) e `endLockdown` (exige), `allowAll` (liberar tudo; exige) e `endAllowAll` (não exige; não desfaz o bloqueio total).
+- **Modo:** quem usa `subscribeEvents` recebe `{"mode": "normal"|"lockdown"|"allowAll"}` ao assinar e a cada mudança (em até 1 s), antes dos bloqueios; o `status` traz o mesmo campo.
 - **Programas negados (M6a):** `denyProgram`/`undenyProgram` **não** exigem elevação (só mudam avisos). Cada bloqueio enviado traz `denied: true/false`. Criar ou ativar uma regra para um programa negado o tira da lista (`undenied` na resposta).
 - **Autorização (decidido em 2026-12-13, implementado na M4):** leitura permitida a usuários autenticados; **qualquer alteração exige que o cliente seja administrador com token elevado** (o serviço verifica com `ImpersonateNamedPipeClient` + checagem do token). Motivo: impedir que um malware rodando como usuário comum libere a si mesmo. Consequência: a interface precisa de elevação (UAC) para editar regras.
 - **O cliente confere o servidor** (2026-12-19): o serviço cria o pipe com `FILE_FLAG_FIRST_PIPE_INSTANCE`, mas com ele parado (ou no boot, antes dele) outro programa pode criar `\\.\pipe\AtfwService` primeiro. Por isso o `atfw.exe` e a AtfwUI, ao conectar, comparam o processo do servidor (`GetNamedPipeServerProcessId`) com o do serviço segundo o gerenciador de serviços (`QueryServiceStatusEx`, que qualquer usuário pode consultar); diferentes = conexão recusada (código `untrusted`) sem enviar nada. Com `ATFW_PIPE` (pipe de teste, serviço em modo console) a conferência é pulada.
@@ -258,6 +280,8 @@ atfw events [--last N] [--follow]   últimos bloqueios ([negado] nos programas n
 atfw deny <programa>                "Não liberar": continua bloqueado, sem aviso
 atfw undeny <programa>              tira da lista de negados
 atfw denied                         lista os programas negados
+atfw lockdown                       bloqueio total: nada passa, nem o que está liberado (5.8)
+atfw lockdown off                   volta ao normal (administrador)
 ```
 
 ### 9.2 Modo de teste (sem serviço)
@@ -295,6 +319,8 @@ Telas mínimas da fase 1:
 3. **Bloqueios** — lista ao vivo dos bloqueios agrupados (programa, direção, protocolo, destino, contagem, último horário), com botão **"Permitir"** que abre o assistente já preenchido.
 4. **Assistente de regra** — escolher programa (arquivo, serviço ou "qualquer"), direção, protocolo, portas, endereço remoto; mostrar avisos da seção 7.3.
 5. **Status** — serviço rodando, nº de filtros.
+6. **Bloqueio total** (5.8, 2026-12-26) — faixa no topo da janela e menu da bandeja: **Bloquear tudo** (sem confirmação nem UAC) e **Voltar ao normal** (UAC). Ligado: faixa e ícone da bandeja vermelhos e nenhum aviso de bloqueio. **Atalho global** (`RegisterHotKey`; padrão `Ctrl+Alt+Shift+B`, escolhido na aba Status, gravado em HKCU): vale em qualquer programa enquanto a AtfwUI estiver rodando. Ele só liga; se já estiver ligado, abre a janela.
+7. **Liberar tudo** (5.9, 2026-12-26) — na mesma faixa e no menu da bandeja, com confirmação e UAC. Ligado: faixa e ícone laranja e nenhum aviso. **Voltar ao normal** não pede UAC.
 
 ---
 

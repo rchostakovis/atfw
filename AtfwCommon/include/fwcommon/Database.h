@@ -95,6 +95,10 @@ public:
     bool UndenyProgram(const std::wstring& path);
     std::vector<DeniedProgram> LoadDeniedPrograms() const;
 
+    // Configurações (tabela settings). Vazio se a chave não existe.
+    std::wstring GetSetting(const std::wstring& key) const;
+    void SetSetting(const std::wstring& key, const std::wstring& value);
+
     int SchemaVersion() const;
     bool WasCreated() const noexcept { return created_; }
 

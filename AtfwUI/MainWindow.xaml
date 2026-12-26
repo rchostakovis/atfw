@@ -28,6 +28,20 @@
         <StatusBar DockPanel.Dock="Bottom">
             <TextBlock x:Name="StatusText" />
         </StatusBar>
+        <!-- Sempre à vista; vermelho com tudo bloqueado, laranja com tudo liberado. -->
+        <Border x:Name="ModeBar" DockPanel.Dock="Top" Padding="12,8">
+            <DockPanel>
+                <StackPanel x:Name="ModeButtons" DockPanel.Dock="Right" Orientation="Horizontal"
+                            VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button x:Name="NormalButton" Content="{l:Tr Btn_BackToNormal}" Padding="14,5"
+                            FontWeight="Bold" Click="OnBackToNormal" />
+                    <Button x:Name="AllowAllButton" Content="{l:Tr Btn_AllowAll}" Padding="14,5" Click="OnAllowAll" />
+                    <Button x:Name="LockdownButton" Content="{l:Tr Btn_Lockdown}" Padding="14,5" Margin="0"
+                            FontWeight="Bold" Foreground="#C62828" Click="OnLockdown" />
+                </StackPanel>
+                <TextBlock x:Name="ModeText" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
         <TabControl x:Name="Tabs" Margin="8" SelectionChanged="OnTabChanged">
 
             <TabItem Header="{l:Tr Tab_Rules}" x:Name="RulesTab">
@@ -121,6 +135,12 @@
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                         <TextBlock Text="{l:Tr Opt_Language}" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox x:Name="LanguageBox" MinWidth="170" SelectionChanged="OnLanguageChanged" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="{l:Tr Opt_Hotkey}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="HotkeyBox" MinWidth="170" SelectionChanged="OnHotkeyChanged" />
+                        <TextBlock x:Name="HotkeyError" Text="{l:Tr Hotkey_InUse}" Foreground="#C62828"
+                                   VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
                         <Button Content="{l:Tr Btn_Refresh}" Click="OnRefresh" />

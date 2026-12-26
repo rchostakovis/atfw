@@ -10,6 +10,21 @@
   <data name="Menu_Manual" xml:space="preserve"><value>User guide</value></data>
   <data name="Tray_Active" xml:space="preserve"><value>Another Tiny Firewall: active</value></data>
   <data name="Tray_NoService" xml:space="preserve"><value>Another Tiny Firewall: no connection to the service</value></data>
+  <data name="Tray_Lockdown" xml:space="preserve"><value>Another Tiny Firewall: EVERYTHING BLOCKED</value></data>
+  <data name="Btn_Lockdown" xml:space="preserve"><value>Block everything</value></data>
+  <data name="Btn_BackToNormal" xml:space="preserve"><value>Back to normal</value></data>
+  <data name="Lockdown_On" xml:space="preserve"><value>Everything is blocked: no program uses the network, not even the allowed ones, until you go back to normal.</value></data>
+  <data name="Mode_Normal" xml:space="preserve"><value>Back to normal: your rules apply again.</value></data>
+  <data name="Lockdown_Help" xml:space="preserve"><value>Emergency: cuts off the network for all programs at once. Your rules are kept.</value></data>
+  <data name="Lockdown_HelpHotkey" xml:space="preserve"><value>Emergency: cuts off the network for all programs at once ({0}, from any program). Your rules are kept.</value></data>
+  <data name="Lockdown_Failed" xml:space="preserve"><value>COULD NOT block everything. To be safe, unplug the cable or turn off Wi-Fi.&#10;&#10;{0}</value></data>
+  <data name="Tray_AllowAll" xml:space="preserve"><value>Another Tiny Firewall: EVERYTHING ALLOWED</value></data>
+  <data name="Btn_AllowAll" xml:space="preserve"><value>Allow everything…</value></data>
+  <data name="AllowAll_On" xml:space="preserve"><value>Everything is allowed: atfw is not protecting this computer until you go back to normal or restart it.</value></data>
+  <data name="AllowAll_Confirm" xml:space="preserve"><value>Allow everything? Any program, even a malicious one, will be able to use the network, in both directions, without a rule and without notices.&#10;&#10;It stays on until you click "Back to normal" or the computer restarts. Your rules are kept.</value></data>
+  <data name="Opt_Hotkey" xml:space="preserve"><value>Shortcut to block everything:</value></data>
+  <data name="Hotkey_None" xml:space="preserve"><value>None</value></data>
+  <data name="Hotkey_InUse" xml:space="preserve"><value>Already used by another program: choose another one.</value></data>
   <data name="Btn_Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Btn_AllowEllipsis" xml:space="preserve"><value>Allow…</value></data>
   <data name="Btn_DontAllow" xml:space="preserve"><value>Don't allow</value></data>

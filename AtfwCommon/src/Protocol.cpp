@@ -66,9 +66,13 @@ bool PipeNameOverridden() {
     return n > 0 && n < 256;
 }
 
+// "lockdown" (bloquear tudo) fica de fora de propósito: só restringe, e uma emergência não pode
+// esperar o UAC. Desfazer ("endLockdown") exige administrador, senão um malware o desfaria.
+// Liberar tudo é o contrário: ligar ("allowAll") exige; desligar ("endAllowAll") só restringe.
 bool IsMutatingCommand(const std::string& cmd) {
     return cmd == "setRuleEnabled" || cmd == "addRule" || cmd == "updateRule" ||
-           cmd == "deleteRule" || cmd == "clearEvents";
+           cmd == "deleteRule" || cmd == "clearEvents" || cmd == "endLockdown" ||
+           cmd == "allowAll";
 }
 
 Json ToJson(const Rule& r) {

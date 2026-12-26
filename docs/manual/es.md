@@ -61,9 +61,11 @@ Lo que ya funciona sin hacer nada: el propio equipo (loopback), la obtención de
 El icono de AtfwUI (un escudo con un muro de ladrillos) está junto al reloj:
 
 - **Azul**: conectado al servicio; el firewall funciona y los avisos llegan.
+- **Rojo**: usted bloqueó todo. Consulte [Bloquear todo](#bloquear-todo).
+- **Naranja**: usted permitió todo. Consulte [Permitir todo](#permitir-todo).
 - **Gris**: sin conexión con el servicio. Si el servicio está detenido, **la red queda bloqueada**. Consulte [Problemas frecuentes](#problemas-frecuentes).
 
-Haga doble clic en el icono para abrir la ventana. Con el botón derecho están **Abrir** y **Salir**. Salir solo cierra AtfwUI: el firewall sigue funcionando, pero usted deja de recibir los avisos.
+Haga doble clic en el icono para abrir la ventana. Con el botón derecho están **Abrir**, **Manual del usuario**, **Bloquear todo**, **Permitir todo…**, **Volver a la normalidad** y **Salir**. Salir solo cierra AtfwUI: el firewall sigue funcionando, pero usted deja de recibir los avisos.
 
 ## El aviso de bloqueo
 
@@ -122,7 +124,29 @@ El estado del servicio (en ejecución o detenido, versión), cuántas reglas est
 
 - **Mostrar avisos de bloqueo (Permitir / No permitir)**;
 - **Iniciar con Windows (en la bandeja), para este usuario**;
-- **Idioma**: English, Português (Brasil) o Español.
+- **Idioma**: English, Português (Brasil) o Español;
+- **Atajo para bloquear todo**.
+
+## Bloquear todo
+
+Si algo parece ir mal (un programa sospechoso, un posible virus), corte la red de **todos** los programas a la vez, incluidos los permitidos:
+
+- pulse **Ctrl+Alt+Shift+B**, desde cualquier programa; o
+- haga clic en **Bloquear todo**, en la parte superior de la ventana de AtfwUI o en el menú del icono (botón derecho).
+
+El bloqueo se aplica al instante, sin pedir permiso. El icono se pone rojo y los avisos de bloqueo se detienen; lo que se bloquee sigue apareciendo en la pestaña **Bloqueos**. Solo continúa el tráfico dentro del propio equipo.
+
+Para volver, haga clic en **Volver a la normalidad** y confirme la solicitud de permiso de Windows (UAC). Sus reglas no se eliminan y vuelven a aplicarse como antes. El bloqueo **continúa después de reiniciar** el equipo, hasta que usted vuelva a la normalidad.
+
+El atajo solo bloquea, nunca permite, y solo funciona con AtfwUI abierta (el icono junto al reloj). Para cambiarlo o desactivarlo, use **Atajo para bloquear todo** en la pestaña **Estado**.
+
+## Permitir todo
+
+Para averiguar si es atfw lo que impide funcionar a un programa, o para resolver algo rápido, puede permitir todo por un tiempo: haga clic en **Permitir todo…**, en la parte superior de la ventana de AtfwUI o en el menú del icono, confirme y acepte la solicitud de permiso de Windows (UAC).
+
+> **Atención:** con todo permitido, **atfw no protege el equipo**: cualquier programa, incluso uno malicioso, usa la red sin regla y sin avisos. Solo el Firewall de Windows sigue aplicándose. Úselo el menor tiempo posible.
+
+El icono se pone naranja. Para volver, haga clic en **Volver a la normalidad**; sus reglas vuelven a aplicarse como antes. Si lo olvida, atfw vuelve a la normalidad por sí solo cuando el equipo se reinicie. El atajo de [Bloquear todo](#bloquear-todo) también funciona con todo permitido.
 
 ## Crear y modificar reglas
 
@@ -213,6 +237,8 @@ Algunos servicios no tienen identidad propia en Windows. Para ellos, la regla pe
 | `atfw deny <programa>` | Deniega un programa (sin avisos). |
 | `atfw undeny <programa>` | Quita un programa de la lista de denegados. |
 | `atfw denied` | Lista los programas denegados. |
+| `atfw lockdown` | Bloquea todo, incluso los programas permitidos. Consulte [Bloquear todo](#bloquear-todo). |
+| `atfw lockdown off` | Vuelve a la normalidad. |
 | `atfw panic` | Emergencia: desactiva el firewall. Vea más abajo. |
 | `atfw version` | Versiones del programa. |
 | `atfw help` | Todas las opciones. |
@@ -225,11 +251,11 @@ atfw allow svc:wuauserv tcp 80,443
 atfw enable "Ping (IPv4)"
 ```
 
-Los comandos que cambian reglas (`allow`, `enable`, `disable`, `delete`) y `panic` requieren un símbolo del sistema **de administrador** (botón derecho en "Símbolo del sistema" → **Ejecutar como administrador**). Los de consulta y `deny`/`undeny` funcionan en un símbolo del sistema normal.
+Los comandos que cambian reglas (`allow`, `enable`, `disable`, `delete`), `lockdown off` y `panic` requieren un símbolo del sistema **de administrador** (botón derecho en "Símbolo del sistema" → **Ejecutar como administrador**). Los de consulta, `deny`/`undeny` y `lockdown` funcionan en un símbolo del sistema normal.
 
 ## Emergencia: el equipo se quedó sin red
 
-Si nada puede conectarse y no logra resolverlo desde AtfwUI, desactive el firewall. En un símbolo del sistema **de administrador**:
+Si el icono está rojo, haga clic en **Volver a la normalidad**. Si nada puede conectarse y no logra resolverlo desde AtfwUI, desactive el firewall. En un símbolo del sistema **de administrador**:
 
 ```
 "C:\Program Files\atfw\atfw.exe" panic
@@ -277,7 +303,7 @@ Solo Windows (SYSTEM) y los administradores pueden acceder a la carpeta.
 
 **El reloj de Windows no se sincroniza.** Active la regla **NTP (hora)** del catálogo.
 
-**Quiero desactivar el firewall por un tiempo.** No hay un botón para desactivarlo, a propósito. Use `atfw panic` y, para volver a activarlo, los comandos de [Emergencia](#emergencia-el-equipo-se-quedó-sin-red).
+**Quiero desactivar el firewall por un tiempo.** Use [Permitir todo](#permitir-todo), que vuelve a la normalidad por sí solo al reiniciar. Para desactivar el firewall por completo, use `atfw panic` y, para volver a activarlo, los comandos de [Emergencia](#emergencia-el-equipo-se-quedó-sin-red).
 
 ## Licencia
 

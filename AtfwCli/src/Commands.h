@@ -21,6 +21,7 @@ int Delete(int argc, wchar_t* argv[]);
 int Events(int argc, wchar_t* argv[]);
 int Deny(int argc, wchar_t* argv[], bool deny);
 int DeniedList(int argc, wchar_t* argv[]);
+int Lockdown(int argc, wchar_t* argv[]);
 int Panic(int argc, wchar_t* argv[]);
 int TestRun(int argc, wchar_t* argv[]);
 

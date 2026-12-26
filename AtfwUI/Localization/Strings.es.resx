@@ -10,6 +10,21 @@
   <data name="Menu_Manual" xml:space="preserve"><value>Manual del usuario</value></data>
   <data name="Tray_Active" xml:space="preserve"><value>Another Tiny Firewall: activo</value></data>
   <data name="Tray_NoService" xml:space="preserve"><value>Another Tiny Firewall: sin conexión con el servicio</value></data>
+  <data name="Tray_Lockdown" xml:space="preserve"><value>Another Tiny Firewall: TODO BLOQUEADO</value></data>
+  <data name="Btn_Lockdown" xml:space="preserve"><value>Bloquear todo</value></data>
+  <data name="Btn_BackToNormal" xml:space="preserve"><value>Volver a la normalidad</value></data>
+  <data name="Lockdown_On" xml:space="preserve"><value>Todo bloqueado: ningún programa usa la red, ni siquiera los permitidos, hasta que vuelva a la normalidad.</value></data>
+  <data name="Mode_Normal" xml:space="preserve"><value>De vuelta a la normalidad: sus reglas vuelven a aplicarse.</value></data>
+  <data name="Lockdown_Help" xml:space="preserve"><value>Emergencia: corta la red de todos los programas a la vez. Sus reglas se conservan.</value></data>
+  <data name="Lockdown_HelpHotkey" xml:space="preserve"><value>Emergencia: corta la red de todos los programas a la vez ({0}, desde cualquier programa). Sus reglas se conservan.</value></data>
+  <data name="Lockdown_Failed" xml:space="preserve"><value>NO se pudo bloquear todo. Por seguridad, desconecte el cable o el Wi-Fi.&#10;&#10;{0}</value></data>
+  <data name="Tray_AllowAll" xml:space="preserve"><value>Another Tiny Firewall: TODO PERMITIDO</value></data>
+  <data name="Btn_AllowAll" xml:space="preserve"><value>Permitir todo…</value></data>
+  <data name="AllowAll_On" xml:space="preserve"><value>Todo permitido: atfw no está protegiendo este equipo hasta que vuelva a la normalidad o lo reinicie.</value></data>
+  <data name="AllowAll_Confirm" xml:space="preserve"><value>¿Permitir todo? Cualquier programa, incluso uno malicioso, podrá usar la red, en ambos sentidos, sin regla y sin avisos.&#10;&#10;Dura hasta que haga clic en "Volver a la normalidad" o el equipo se reinicie. Sus reglas se conservan.</value></data>
+  <data name="Opt_Hotkey" xml:space="preserve"><value>Atajo para bloquear todo:</value></data>
+  <data name="Hotkey_None" xml:space="preserve"><value>Ninguno</value></data>
+  <data name="Hotkey_InUse" xml:space="preserve"><value>Ya lo usa otro programa: elija otro.</value></data>
   <data name="Btn_Refresh" xml:space="preserve"><value>Actualizar</value></data>
   <data name="Btn_AllowEllipsis" xml:space="preserve"><value>Permitir…</value></data>
   <data name="Btn_DontAllow" xml:space="preserve"><value>No permitir</value></data>

@@ -57,9 +57,38 @@ public sealed class Notifier
 
     public bool Enabled { get; set; } = true;
 
+    private bool _paused;
+    private DateTimeOffset _resumedAt = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Bloquear tudo ou liberar tudo ligado: as regras não valem, então não há o que decidir. Ao voltar,
+    /// os bloqueios de antes (ainda a caminho) também não geram aviso.
+    /// </summary>
+    public bool Paused
+    {
+        get => _paused;
+        set
+        {
+            if (_paused == value)
+            {
+                return;
+            }
+            _paused = value;
+            if (value)
+            {
+                _queue.Clear();
+                TakeCurrent();
+            }
+            else
+            {
+                _resumedAt = DateTimeOffset.UtcNow;
+            }
+        }
+    }
+
     public void OnBlock(BlockEventItem e)
     {
-        if (!Enabled || !Policy.ShouldNotify(e))
+        if (!Enabled || _paused || !Policy.ShouldNotify(e) || IsBefore(e, _resumedAt))
         {
             return;
         }
@@ -220,10 +249,12 @@ public sealed class Notifier
     }
 
     private bool IsBeforeAllow(string key, BlockEventItem e) =>
-        _allowedAt.TryGetValue(key, out var allowed) &&
+        _allowedAt.TryGetValue(key, out var allowed) && IsBefore(e, allowed);
+
+    private static bool IsBefore(BlockEventItem e, DateTimeOffset limit) =>
         DateTimeOffset.TryParse(e.Time, System.Globalization.CultureInfo.InvariantCulture,
                                 System.Globalization.DateTimeStyles.AssumeUniversal, out var time) &&
-        time < allowed;
+        time < limit;
 
     private void Snooze(string key) => _snoozed[key] = DateTime.Now + SnoozeTime;
 

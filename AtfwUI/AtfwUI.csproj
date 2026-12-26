@@ -24,9 +24,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Ícones da bandeja: conectado ao serviço e sem conexão. -->
+    <!-- Ícones da bandeja: conectado ao serviço, sem conexão, bloquear tudo e liberar tudo. -->
     <EmbeddedResource Include="..\assets\icons\AtfwUI.ico" LogicalName="AtfwUI.Tray.ico" />
     <EmbeddedResource Include="..\assets\icons\AtfwUI-off.ico" LogicalName="AtfwUI.TrayOff.ico" />
+    <EmbeddedResource Include="..\assets\icons\AtfwUI-locked.ico" LogicalName="AtfwUI.TrayLocked.ico" />
+    <EmbeddedResource Include="..\assets\icons\AtfwUI-open.ico" LogicalName="AtfwUI.TrayOpen.ico" />
   </ItemGroup>
 
   <ItemGroup>

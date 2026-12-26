@@ -236,17 +236,23 @@ void PipeServer::ServeSubscription(HANDLE pipe) {
         cv.notify_one();
     });
 
+    std::optional<Mode> mode;  // último estado enviado; o primeiro vai logo ao assinar
     while (!stopping_) {
         std::deque<fw::BlockEvent> batch;
         size_t lost = 0;
         {
             std::unique_lock lock(mutex);
-            cv.wait_for(lock, std::chrono::seconds(1), [&] { return !queue.empty(); });
+            cv.wait_for(lock, std::chrono::seconds(mode ? 1 : 0), [&] { return !queue.empty(); });
             batch.swap(queue);
             lost = std::exchange(dropped, 0);
         }
         bool ok = true;
-        if (lost > 0) {
+        // Antes dos bloqueios: com o bloqueio total, o cliente não deve avisar sobre eles.
+        if (const Mode now = core_.CurrentMode(); mode != now) {
+            mode = now;
+            ok = SendJson(pipe, {{"mode", ToText(now)}});
+        }
+        if (ok && lost > 0) {
             ok = SendJson(pipe, {{"dropped", lost}});
         }
         for (const auto& e : batch) {

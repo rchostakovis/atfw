@@ -226,6 +226,15 @@ std::vector<FilterSpec> BuildBlockAllFilters(Lifetime lifetime) {
     return specs;
 }
 
+std::vector<FilterSpec> BuildAllowAllFilters() {
+    std::vector<FilterSpec> specs;
+    for (Layer layer : {Layer::ConnectV4, Layer::ConnectV6, Layer::RecvAcceptV4,
+                        Layer::RecvAcceptV6}) {
+        specs.push_back({layer, Action::Permit, kPermitWeight, L"atfw: allow all (temporary)", {}});
+    }
+    return specs;
+}
+
 Warning RuleWarning(std::string code, const Rule& rule, std::wstring text,
                     std::vector<std::pair<std::string, std::wstring>> extra) {
     Warning w{std::move(code), {{"rule", rule.name}}, std::move(text)};

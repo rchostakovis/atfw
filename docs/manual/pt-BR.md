@@ -61,9 +61,11 @@ O que já funciona sem fazer nada: o próprio computador (loopback), a obtençã
 O ícone da AtfwUI (um escudo com um muro de tijolos) fica ao lado do relógio:
 
 - **Azul**: conectado ao serviço; o firewall está funcionando e os avisos chegam.
+- **Vermelho**: tudo bloqueado por você. Veja [Bloquear tudo](#bloquear-tudo).
+- **Laranja**: tudo liberado por você. Veja [Liberar tudo](#liberar-tudo).
 - **Cinza**: sem conexão com o serviço. Se o serviço estiver parado, **a rede fica bloqueada**. Veja [Problemas comuns](#problemas-comuns).
 
-Clique duas vezes no ícone para abrir a janela. Com o botão direito há **Abrir** e **Sair**. Sair fecha só a AtfwUI: o firewall continua funcionando, mas você deixa de receber os avisos.
+Clique duas vezes no ícone para abrir a janela. Com o botão direito há **Abrir**, **Manual do usuário**, **Bloquear tudo**, **Liberar tudo…**, **Voltar ao normal** e **Sair**. Sair fecha só a AtfwUI: o firewall continua funcionando, mas você deixa de receber os avisos.
 
 ## O aviso de bloqueio
 
@@ -122,7 +124,29 @@ O estado do serviço (rodando ou parado, versão), quantas regras estão ativas,
 
 - **Mostrar avisos de bloqueio (Liberar / Não liberar)**;
 - **Iniciar com o Windows (na bandeja), para este usuário**;
-- **Idioma**: English, Português (Brasil) ou Español.
+- **Idioma**: English, Português (Brasil) ou Español;
+- **Atalho para bloquear tudo**.
+
+## Bloquear tudo
+
+Se algo parecer errado (um programa suspeito, um possível vírus), corte a rede de **todos** os programas de uma vez, inclusive os liberados:
+
+- pressione **Ctrl+Alt+Shift+B**, em qualquer programa; ou
+- clique em **Bloquear tudo**, no topo da janela da AtfwUI ou no menu do ícone (botão direito).
+
+O bloqueio vale na hora, sem pedir permissão. O ícone fica vermelho e os avisos de bloqueio param; o que for bloqueado continua aparecendo na aba **Bloqueios**. Só o tráfego dentro do próprio computador continua.
+
+Para voltar, clique em **Voltar ao normal** e confirme o pedido de permissão do Windows (UAC). Suas regras não são apagadas e voltam a valer como antes. O bloqueio **continua depois de reiniciar** o computador, até você voltar ao normal.
+
+O atalho só bloqueia, nunca libera, e só funciona com a AtfwUI aberta (o ícone ao lado do relógio). Para trocá-lo ou desligá-lo, use **Atalho para bloquear tudo** na aba **Status**.
+
+## Liberar tudo
+
+Para descobrir se é o atfw que está atrapalhando algum programa, ou para resolver algo rápido, você pode liberar tudo por um tempo: clique em **Liberar tudo…**, no topo da janela da AtfwUI ou no menu do ícone, confirme e aceite o pedido de permissão do Windows (UAC).
+
+> **Atenção:** com tudo liberado, **o atfw não protege o computador**: qualquer programa, até um malicioso, usa a rede sem regra e sem avisos. Só o Firewall do Windows continua valendo. Use pelo menor tempo possível.
+
+O ícone fica laranja. Para voltar, clique em **Voltar ao normal**; suas regras voltam a valer como antes. Se você esquecer, o atfw volta ao normal sozinho quando o computador reiniciar. O atalho de [Bloquear tudo](#bloquear-tudo) funciona também com tudo liberado.
 
 ## Criar e alterar regras
 
@@ -213,6 +237,8 @@ O `atfw.exe` faz pela linha de comando o mesmo que a AtfwUI. Se você marcou a t
 | `atfw deny <programa>` | Nega um programa (sem avisos). |
 | `atfw undeny <programa>` | Tira um programa da lista de negados. |
 | `atfw denied` | Lista os programas negados. |
+| `atfw lockdown` | Bloqueia tudo, até os programas liberados. Veja [Bloquear tudo](#bloquear-tudo). |
+| `atfw lockdown off` | Volta ao normal. |
 | `atfw panic` | Emergência: desliga o firewall. Veja abaixo. |
 | `atfw version` | Versões do programa. |
 | `atfw help` | Todas as opções. |
@@ -225,11 +251,11 @@ atfw allow svc:wuauserv tcp 80,443
 atfw enable "Ping (IPv4)"
 ```
 
-Os comandos que alteram regras (`allow`, `enable`, `disable`, `delete`) e o `panic` exigem um prompt **de administrador** (botão direito em "Prompt de Comando" → **Executar como administrador**). Os de consulta e o `deny`/`undeny` funcionam num prompt comum.
+Os comandos que alteram regras (`allow`, `enable`, `disable`, `delete`), o `lockdown off` e o `panic` exigem um prompt **de administrador** (botão direito em "Prompt de Comando" → **Executar como administrador**). Os de consulta o `deny`/`undeny` e o `lockdown` funcionam num prompt comum.
 
 ## Emergência: o computador ficou sem rede
 
-Se nada consegue se conectar e você não consegue resolver pela AtfwUI, desligue o firewall. Num prompt **de administrador**:
+Se o ícone estiver vermelho, clique em **Voltar ao normal**. Se nada consegue se conectar e você não consegue resolver pela AtfwUI, desligue o firewall. Num prompt **de administrador**:
 
 ```
 "C:\Program Files\atfw\atfw.exe" panic
@@ -277,7 +303,7 @@ A pasta só pode ser acessada pelo Windows (SYSTEM) e por administradores.
 
 **O relógio do Windows não acerta a hora.** Ligue a regra **NTP (hora)** do catálogo.
 
-**Quero desligar o firewall por um tempo.** Não há um botão de desligar, de propósito. Use o `atfw panic` e, para ligar de novo, os comandos de [Emergência](#emergência-o-computador-ficou-sem-rede).
+**Quero desligar o firewall por um tempo.** Use [Liberar tudo](#liberar-tudo), que volta ao normal sozinho ao reiniciar. Para desligar o firewall por completo, use o `atfw panic` e, para ligar de novo, os comandos de [Emergência](#emergência-o-computador-ficou-sem-rede).
 
 ## Licença
 

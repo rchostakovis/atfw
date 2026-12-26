@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
 using AtfwUI.Localization;
 using AtfwUI.Model;
 using AtfwUI.Services;
@@ -36,6 +37,83 @@ public partial class MainWindow : Window
         LanguageBox.SelectedItem = Loc.Languages.First(l => l.Code == Loc.Instance.Language);
         Loc.Instance.LanguageChanged += OnLanguageApplied;
         Closing += OnClosing;
+        FillHotkeys();
+        UpdateMode();
+    }
+
+    // --- Bloquear tudo e liberar tudo ---------------------------------------------------
+
+    private static readonly Brush LockdownBrush = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+    private static readonly Brush AllowAllBrush = new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x09));
+
+    /// <summary>Faixa do topo: o que vale no momento e os botões para mudar.</summary>
+    public void UpdateMode()
+    {
+        var mode = _app.Mode;
+        var hotkey = _app.Hotkey.DisplayText;
+        ModeBar.Background = mode switch
+        {
+            FirewallMode.Lockdown => LockdownBrush,
+            FirewallMode.AllowAll => AllowAllBrush,
+            _ => Brushes.Transparent,
+        };
+        ModeText.Foreground = mode == FirewallMode.Normal ? Brushes.Gray : Brushes.White;
+        ModeText.Text = mode switch
+        {
+            FirewallMode.Lockdown => Loc.T("Lockdown_On"),
+            FirewallMode.AllowAll => Loc.T("AllowAll_On"),
+            _ => hotkey.Length > 0 ? Loc.T("Lockdown_HelpHotkey", hotkey) : Loc.T("Lockdown_Help"),
+        };
+        static Visibility When(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+        NormalButton.Visibility = When(mode != FirewallMode.Normal);
+        AllowAllButton.Visibility = When(mode == FirewallMode.Normal);
+        LockdownButton.Visibility = When(mode != FirewallMode.Lockdown);
+    }
+
+    private async void OnLockdown(object sender, RoutedEventArgs e) => await ChangeModeAsync(_app.StartLockdownAsync);
+    private async void OnAllowAll(object sender, RoutedEventArgs e) => await ChangeModeAsync(_app.StartAllowAllAsync);
+    private async void OnBackToNormal(object sender, RoutedEventArgs e) => await ChangeModeAsync(_app.BackToNormalAsync);
+
+    private async Task ChangeModeAsync(Func<Task> change)
+    {
+        ModeButtons.IsEnabled = false;
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            ModeButtons.IsEnabled = true;
+        }
+        await RefreshCurrentAsync();
+    }
+
+    private bool _fillingHotkeys;
+
+    private void FillHotkeys()
+    {
+        _fillingHotkeys = true;  // refeita ao trocar o idioma ("Nenhum")
+        HotkeyBox.ItemsSource = null;
+        HotkeyBox.ItemsSource = LockdownHotkey.Options;
+        HotkeyBox.SelectedItem = _app.Hotkey.Current;
+        _fillingHotkeys = false;
+        UpdateHotkeyError();
+    }
+
+    private void UpdateHotkeyError() =>
+        HotkeyError.Visibility = _app.Hotkey.Active || _app.Hotkey.Current.Key == 0 ? Visibility.Collapsed
+                                                                                   : Visibility.Visible;
+
+    private void OnHotkeyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingHotkeys || HotkeyBox.SelectedItem is not HotkeyOption option)
+        {
+            return;
+        }
+        _app.Hotkey.Select(option);
+        _app.RefreshHotkeyText();
+        UpdateHotkeyError();
+        UpdateMode();
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -375,6 +453,8 @@ public partial class MainWindow : Window
     private async void OnLanguageApplied()
     {
         StatusText.Text = "";
+        FillHotkeys();
+        UpdateMode();
         RulesGrid.ItemsSource = null;
         DeniedGrid.ItemsSource = null;
         _blocks.Clear();

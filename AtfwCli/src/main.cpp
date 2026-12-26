@@ -55,6 +55,8 @@ void PrintUsage() {
         L"  deny <program>            \"Don't allow\": stays blocked, with no notification\n"
         L"  undeny <program>          removes it from the denied list (notifies again)\n"
         L"  denied                    lists the denied programs\n"
+        L"  lockdown                  blocks EVERYTHING, whatever the rules say, until turned off\n"
+        L"  lockdown off              back to normal: the rules apply again (*)\n"
         L"\n"
         L"  (*) requires an administrator (elevated) prompt.\n"
         L"  list and events accept --db <file> to read a database directly, without the service.\n"
@@ -113,6 +115,9 @@ int wmain(int argc, wchar_t* argv[]) {
     }
     if (cmd == L"denied") {
         return fwcli::DeniedList(argc, argv);
+    }
+    if (cmd == L"lockdown") {
+        return fwcli::Lockdown(argc, argv);
     }
     if (cmd == L"panic") {
         return fwcli::Panic(argc, argv);

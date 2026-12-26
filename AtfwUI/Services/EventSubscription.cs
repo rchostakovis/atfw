@@ -16,6 +16,8 @@ public sealed class EventSubscription : IDisposable
 
     public event Action<BlockEventItem>? EventReceived;
     public event Action<bool>? ConnectionChanged;
+    /// <summary>Modo (normal, bloquear tudo, liberar tudo): ao conectar e a cada mudança (inclusive pelo atfw.exe).</summary>
+    public event Action<FirewallMode>? ModeReceived;
 
     public bool Connected { get; private set; }
 
@@ -46,6 +48,15 @@ public sealed class EventSubscription : IDisposable
                     if (message is null)
                     {
                         break;
+                    }
+                    if (message["mode"] is JsonValue m && m.TryGetValue<string>(out var mode))
+                    {
+                        ModeReceived?.Invoke(mode switch
+                        {
+                            "lockdown" => FirewallMode.Lockdown,
+                            "allowAll" => FirewallMode.AllowAll,
+                            _ => FirewallMode.Normal,
+                        });
                     }
                     if (message["event"] is JsonObject e)
                     {

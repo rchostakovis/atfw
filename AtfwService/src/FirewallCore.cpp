@@ -70,7 +70,13 @@ std::wstring NowIso() {
                        st.wHour, st.wMinute, st.wSecond);
 }
 
+constexpr wchar_t kLockdownSetting[] = L"lockdown";
+
 }  // namespace
+
+const char* ToText(Mode mode) {
+    return mode == Mode::Lockdown ? "lockdown" : mode == Mode::AllowAll ? "allowAll" : "normal";
+}
 
 FirewallCore::FirewallCore(Options options) : options_(std::move(options)) {}
 
@@ -85,6 +91,10 @@ void FirewallCore::Start() {
     denied_.clear();
     for (const fw::DeniedProgram& d : db_->LoadDeniedPrograms()) {
         denied_.insert(d.path);
+    }
+    mode_ = db_->GetSetting(kLockdownSetting) == L"1" ? Mode::Lockdown : Mode::Normal;
+    if (mode_ == Mode::Lockdown) {
+        Log(L"lockdown is on: everything is blocked, whatever the rules say");
     }
     programWarnings_.clear();
     files_.clear();
@@ -169,7 +179,14 @@ void FirewallCore::ApplyLocked() {
     next.activeRules = rules.size();
 
     std::vector<fw::FilterSpec> specs;
+    if (mode_ == Mode::AllowAll) {
+        specs = fw::BuildAllowAllFilters();  // sessão dinâmica: o serviço parado volta a bloquear
+    }
     for (const fw::Rule& rule : rules) {
+        // Bloqueio total: nenhuma permissão, só o tráfego interno da máquina (SPEC 5.8).
+        if (mode_ == Mode::Lockdown && !rule.loopbackOnly) {
+            continue;
+        }
         try {
             for (fw::FilterSpec& spec : fw::BuildRuleFilters(rule, next.warnings)) {
                 specs.push_back(std::move(spec));
@@ -351,6 +368,18 @@ fw::Json FirewallCore::Handle(const std::string& cmd, const fw::Json& args, bool
         if (cmd == "clearEvents") {
             return ClearEvents();
         }
+        if (cmd == "lockdown") {
+            return SetMode(std::nullopt, Mode::Lockdown);
+        }
+        if (cmd == "endLockdown") {
+            return SetMode(Mode::Lockdown, Mode::Normal);
+        }
+        if (cmd == "allowAll") {
+            return SetMode(std::nullopt, Mode::AllowAll);
+        }
+        if (cmd == "endAllowAll") {
+            return SetMode(Mode::AllowAll, Mode::Normal);  // sem administrador: não desfaz o bloqueio total
+        }
         if (cmd == "listDenied") {
             return ListDenied();
         }
@@ -390,6 +419,7 @@ fw::Json FirewallCore::Status() {
         {"bootFilters", bootFilters_},
         {"permitFilters", applied_.permitIds.size()},
         {"events", db_->CountEvents()},
+        {"mode", ToText(mode_)},
     };
     PutWarnings(out, AllWarnings(applied_.warnings, programWarnings_));
     return out;
@@ -749,6 +779,33 @@ fw::Json FirewallCore::ClearEvents() {
     const std::int64_t deleted = db_->ClearEvents();
     Log(L"block log cleared: {} events deleted", deleted);
     return {{"deleted", deleted}};
+}
+
+fw::Json FirewallCore::SetMode(std::optional<Mode> from, Mode to) {
+    std::lock_guard lock(mutex_);
+    const Mode before = mode_;
+    const bool change = before != to && (!from || *from == before);
+    if (change) {
+        const auto save = [&](Mode m) {
+            db_->SetSetting(kLockdownSetting, m == Mode::Lockdown ? L"1" : L"0");
+        };
+        try {
+            ChangeAndApply(
+                [&] {
+                    save(to);
+                    mode_ = to;
+                },
+                [&] { save(before); });
+        } catch (...) {
+            mode_ = before;
+            throw;
+        }
+        Log(L"{}", to == Mode::Lockdown   ? L"lockdown on: everything is blocked"
+                   : to == Mode::AllowAll ? L"allow all on: everything is allowed until it is turned "
+                                            L"off or the service stops"
+                                          : L"back to normal: the rules apply again");
+    }
+    return {{"mode", ToText(mode_)}, {"changed", change}};
 }
 
 fw::Json FirewallCore::ListDenied() {

@@ -191,6 +191,14 @@ int Status(int, wchar_t*[]) {
     const auto u = [&](const char* k) { return fw::FromUtf8(s->value(k, std::string())); };
     std::wprintf(L"Service: running (version %s, since %s)\n", u("version").c_str(),
                  fw::LocalTimeText(u("startedAt")).c_str());
+    const std::string mode = s->value("mode", std::string("normal"));
+    if (mode == "lockdown") {
+        std::wprintf(L"LOCKDOWN is on: everything is blocked, whatever the rules say "
+                     L"(back to normal: atfw lockdown off)\n");
+    } else if (mode == "allowAll") {
+        std::wprintf(L"ALLOW ALL is on: everything is allowed, whatever the rules say, until you go "
+                     L"back to normal in AtfwUI or the service stops\n");
+    }
     std::wprintf(L"Rules: %lld enabled of %lld\n",
                  static_cast<long long>(s->value("rulesEnabled", 0)),
                  static_cast<long long>(s->value("rulesTotal", 0)));
@@ -205,6 +213,22 @@ int Status(int, wchar_t*[]) {
     }
     std::wprintf(L"Blocks logged: %lld\n", static_cast<long long>(s->value("events", 0)));
     PrintWarnings(*s);
+    return 0;
+}
+
+int Lockdown(int argc, wchar_t* argv[]) {
+    const bool off = argc == 3 && std::wstring_view(argv[2]) == L"off";
+    if (argc != 2 && !off) {
+        std::fwprintf(stderr, L"Usage: atfw lockdown [off]\n");
+        return 1;
+    }
+    fw::PipeClient client;
+    if (!CallService(client, off ? "endLockdown" : "lockdown")) {
+        return LastServiceExitCode();
+    }
+    std::wprintf(off ? L"Lockdown off: the rules apply again.\n"
+                     : L"Lockdown on: everything is blocked. Back to normal: atfw lockdown off "
+                       L"(as administrator)\n");
     return 0;
 }
 

@@ -9,6 +9,7 @@
 #include "fwcommon/WfpCleanup.h"
 #include "fwcommon/WfpEngine.h"
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -43,6 +44,10 @@ private:
     fw::Json args_;
 };
 
+// O que vale no momento. Lockdown (SPEC 5.8): nada passa. AllowAll (SPEC 5.9): tudo passa.
+enum class Mode { Normal, Lockdown, AllowAll };
+const char* ToText(Mode mode);  // "normal", "lockdown", "allowAll"
+
 class FirewallCore {
 public:
     struct Options {
@@ -74,6 +79,9 @@ public:
     using EventSink = std::function<void(const fw::BlockEvent&)>;
     int Subscribe(EventSink sink);
     void Unsubscribe(int token);
+
+    // Sem mutex: consultado pelas assinaturas.
+    [[nodiscard]] Mode CurrentMode() const noexcept { return mode_; }
 
 private:
     struct Applied {
@@ -112,6 +120,8 @@ private:
     fw::Json DeleteRule(const fw::Json& args);
     fw::Json ListEvents(const fw::Json& args);
     fw::Json ClearEvents();
+    // Muda de `from` para `to`; em outro modo que não `from`, nada muda. Sem `from`: de qualquer um.
+    fw::Json SetMode(std::optional<Mode> from, Mode to);
     fw::Json ListDenied();
     fw::Json DenyProgram(const fw::Json& args);
     fw::Json UndenyProgram(const fw::Json& args);
@@ -139,6 +149,8 @@ private:
     bool monitoring_ = false;
     Applied applied_;
     std::unordered_set<std::wstring> denied_;  // chaves (ProgramKey) da lista de negados
+    // Só o Lockdown fica no banco (settings: lockdown): o AllowAll acaba quando o serviço para.
+    std::atomic<Mode> mode_ = Mode::Normal;
     std::wstring startedAt_;
 
     struct WatchedFile {

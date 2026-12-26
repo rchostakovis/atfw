@@ -117,6 +117,8 @@ atfw events --follow             watch blocked connections
 atfw deny C:\path\app.exe        "don't allow": stays blocked, no more notifications
 atfw undeny C:\path\app.exe
 atfw denied                      list denied programs
+atfw lockdown                    block EVERYTHING, even allowed programs (rules are kept)
+atfw lockdown off                back to normal (administrator)
 atfw panic                       emergency: remove every firewall filter (the network comes back)
 atfw version
 AtfwService.exe uninstall        remove the service and its filters

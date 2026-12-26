@@ -61,9 +61,11 @@ What already works without doing anything: the computer itself (loopback), getti
 The AtfwUI icon (a shield with a brick wall) sits next to the clock:
 
 - **Blue**: connected to the service; the firewall is working and notices arrive.
+- **Red**: you blocked everything. See [Block everything](#block-everything).
+- **Orange**: you allowed everything. See [Allow everything](#allow-everything).
 - **Grey**: no connection to the service. If the service is stopped, **the network is blocked**. See [Troubleshooting](#troubleshooting).
 
-Double-click the icon to open the window. Right-click it for **Open** and **Exit**. Exit only closes AtfwUI: the firewall keeps working, but you no longer get the notices.
+Double-click the icon to open the window. Right-click it for **Open**, **User guide**, **Block everything**, **Allow everything…**, **Back to normal** and **Exit**. Exit only closes AtfwUI: the firewall keeps working, but you no longer get the notices.
 
 ## The block notice
 
@@ -122,7 +124,29 @@ The state of the service (running or stopped, version), how many rules are enabl
 
 - **Show block notices (Allow / Don't allow)**;
 - **Start with Windows (in the tray), for this user**;
-- **Language**: English, Português (Brasil) or Español.
+- **Language**: English, Português (Brasil) or Español;
+- **Shortcut to block everything**.
+
+## Block everything
+
+If something looks wrong (a suspicious program, a possible virus), cut off the network for **all** programs at once, including the allowed ones:
+
+- press **Ctrl+Alt+Shift+B**, from any program; or
+- click **Block everything**, at the top of the AtfwUI window or in the icon's menu (right-click).
+
+The block takes effect at once, without asking for permission. The icon turns red and the block notices stop; whatever is blocked still shows up in the **Blocks** tab. Only traffic inside the computer itself continues.
+
+To go back, click **Back to normal** and confirm the Windows permission prompt (UAC). Your rules are not deleted and apply again as before. The block **stays on after a restart**, until you go back to normal.
+
+The shortcut only blocks, it never allows, and it only works while AtfwUI is running (the icon next to the clock). To change it or turn it off, use **Shortcut to block everything** in the **Status** tab.
+
+## Allow everything
+
+To find out whether atfw is what is getting in a program's way, or to sort something out quickly, you can allow everything for a while: click **Allow everything…**, at the top of the AtfwUI window or in the icon's menu, confirm, and accept the Windows permission prompt (UAC).
+
+> **Warning:** with everything allowed, **atfw does not protect the computer**: any program, even a malicious one, uses the network without a rule and without notices. Only Windows Firewall still applies. Use it for as short a time as possible.
+
+The icon turns orange. To go back, click **Back to normal**; your rules apply again as before. If you forget, atfw goes back to normal by itself when the computer restarts. The [Block everything](#block-everything) shortcut also works while everything is allowed.
 
 ## Creating and changing rules
 
@@ -213,6 +237,8 @@ Some services have no identity of their own in Windows. For them, the rule allow
 | `atfw deny <program>` | Denies a program (no notices). |
 | `atfw undeny <program>` | Removes a program from the denied list. |
 | `atfw denied` | Lists the denied programs. |
+| `atfw lockdown` | Blocks everything, even allowed programs. See [Block everything](#block-everything). |
+| `atfw lockdown off` | Back to normal. |
 | `atfw panic` | Emergency: turns the firewall off. See below. |
 | `atfw version` | Program versions. |
 | `atfw help` | Every option. |
@@ -225,11 +251,11 @@ atfw allow svc:wuauserv tcp 80,443
 atfw enable "Ping (IPv4)"
 ```
 
-The commands that change rules (`allow`, `enable`, `disable`, `delete`) and `panic` require an **administrator** prompt (right-click "Command Prompt" → **Run as administrator**). The read-only commands and `deny`/`undeny` work from a normal prompt.
+The commands that change rules (`allow`, `enable`, `disable`, `delete`), `lockdown off` and `panic` require an **administrator** prompt (right-click "Command Prompt" → **Run as administrator**). The read-only commands, `deny`/`undeny` and `lockdown` work from a normal prompt.
 
 ## Emergency: the computer has no network
 
-If nothing can connect and you can't fix it from AtfwUI, turn the firewall off. In an **administrator** prompt:
+If the icon is red, click **Back to normal**. If nothing can connect and you can't fix it from AtfwUI, turn the firewall off. In an **administrator** prompt:
 
 ```
 "C:\Program Files\atfw\atfw.exe" panic
@@ -277,7 +303,7 @@ Only Windows (SYSTEM) and administrators can access the folder.
 
 **The Windows clock doesn't sync.** Enable the **NTP (time)** catalog rule.
 
-**I want to turn the firewall off for a while.** There is no off switch, on purpose. Use `atfw panic` and, to turn it back on, the commands in [Emergency](#emergency-the-computer-has-no-network).
+**I want to turn the firewall off for a while.** Use [Allow everything](#allow-everything), which goes back to normal by itself on restart. To turn the firewall off completely, use `atfw panic` and, to turn it back on, the commands in [Emergency](#emergency-the-computer-has-no-network).
 
 ## License
 
