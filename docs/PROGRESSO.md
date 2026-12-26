@@ -189,6 +189,11 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       **aguardando o teste na VM** ([TESTE-BLOQUEIO-TOTAL.md](TESTE-BLOQUEIO-TOTAL.md)).
 - [ ] **Liberar tudo** (2026-12-26, SPEC 5.9): na AtfwUI, com confirmação e UAC; temporário (acaba ao reiniciar).
       **Aguardando o teste na VM** (mesmo roteiro).
+- [ ] **Uso real na máquina de desenvolvimento** (instalado em 2026-12-26 pelo `atfw-setup-0.0.1.exe`, liberando só pelos
+      avisos). Funcionou: 27 regras ativas, programa sem regra (`curl`) barrado. Melhorias que o uso mostrou:
+      (1) programas em pasta com número de versão (OneDrive, WebView2) mudam de caminho a cada atualização e perdem a
+      liberação e também o "Não liberar"; (2) bloqueios de serviços (`svchost.exe`, ex.: Windows Update) não avisam:
+      sugerir essas regras depois da instalação; (3) muitos avisos nos primeiros minutos (21 regras em ~3 min).
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 
@@ -210,7 +215,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
   "Internet" resolveu: **antes de culpar o atfw, testar a rede com ele desligado**. Regra de ping é de
   catálogo e vem desligada (`atfw enable "Ping (IPv4)"`).
 
-- **2026-12-26:** bloquear tudo (botão de pânico, com atalho global) e liberar tudo, aguardando o teste na VM.
+- **2026-12-26:** bloquear tudo (botão de pânico, com atalho global) e liberar tudo, aguardando o teste na VM
+  (`51964e1`). Instalador gerado e atfw instalado na máquina de desenvolvimento, em uso real.
 
 ## Ambiente de desenvolvimento
 
