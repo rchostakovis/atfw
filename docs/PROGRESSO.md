@@ -1,6 +1,6 @@
 # Progresso do projeto
 
-Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-26**.
+Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em **2026-12-27**.
 
 ## Situação das etapas (SPEC seção 11)
 
@@ -21,18 +21,26 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 ## Próximo passo
 
-0. Testar na VM o **bloquear tudo** e o **liberar tudo** ([TESTE-BLOQUEIO-TOTAL.md](TESTE-BLOQUEIO-TOTAL.md)), feito em 2026-12-26.
-1. Testar o instalador na VM passo a passo ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)): ele já foi usado
-   na VM nas instalações do dia 2026-12-20, mas o roteiro formal (upgrade, desinstalar, downgrade etc.) não
-   foi seguido. Depois, o resto da distribuição ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI
-   autocontida ou não, build das versões e rotina de publicação. O workflow do GitHub Actions
-   (`.github/workflows/build.yml`) está pronto, com assinatura pela SignPath
-   (decidido em 2026-12-26), mas ainda não rodou no GitHub.
+0. **Publicar a 0.0.1** (parou aqui em 2026-12-27). A tag `v0.0.1` (`694b721`) passou no GitHub Actions e gerou o
+   **rascunho** da Release, sem assinatura. Falta, nesta ordem:
+   1. baixar do rascunho o `atfw-setup-0.0.1.exe` (o gerado no GitHub ainda não foi instalado em nenhuma máquina) e
+      testar na VM: instalador ([TESTE-INSTALADOR.md](TESTE-INSTALADOR.md)) e **bloquear tudo** / **liberar tudo**
+      ([TESTE-BLOQUEIO-TOTAL.md](TESTE-BLOQUEIO-TOTAL.md));
+   2. colar as notas ([releases/0.0.1.md](releases/0.0.1.md)) **acima** do texto gerado pelo build (aviso de "não
+      assinado" e SHA-256), marcar como *pre-release* (sugestão) e publicar.
+
+   Se o teste achar um problema: apagar o rascunho e a tag, corrigir e gerar de novo.
+1. **Inscrição na SignPath** ([DISTRIBUICAO.md](DISTRIBUICAO.md)), depois de publicar: README com a seção "Code signing
+   policy", link de download e capturas de tela; autenticação em dois fatores no GitHub. Risco: eles exigem
+   reputação verificável, e o projeto é novo. O GitHub Pages do repositório já está ativo; página própria
+   (`index.html`) ficou para depois.
 2. Ideias discutidas para os programas do Windows (2026-12-20), não feitas: mostrar o app por trás de
    hospedeiros como o `backgroundTaskHost.exe` (pacote do app no evento WFP, regra por `ALE_PACKAGE_ID`)
    e usar as regras do Firewall do Windows (~1100 no registro, `FirewallPolicy\FirewallRules`) como
    referência para as sugestões do assistente.
-3. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
+3. Manter a regra quando só muda a versão na pasta (Teams, OneDrive, WebView2), se a assinatura digital for da mesma
+   empresa: sugerido em 2026-12-26, sem decisão. Mexe na regra "caminho exato + SHA-256" (M8).
+4. Proteção contra adulteração por administrador (ACL nos filtros/serviço e vigiar mudanças na WFP)
    ou uma das pendências.
 
 ## O que existe hoje
@@ -194,7 +202,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
       avisos). Funcionou: 27 regras ativas, programa sem regra (`curl`) barrado. Melhorias que o uso mostrou:
       (1) programas em pasta com número de versão (OneDrive, WebView2) mudam de caminho a cada atualização e perdem a
       liberação e também o "Não liberar"; (2) bloqueios de serviços (`svchost.exe`, ex.: Windows Update) não avisam:
-      sugerir essas regras depois da instalação; (3) muitos avisos nos primeiros minutos (21 regras em ~3 min).
+      sugerir essas regras depois da instalação; (3) muitos avisos nos primeiros minutos (21 regras em ~3 min); (4) o Teams só
+      funcionou liberando o `backgroundTaskHost.exe` (ao que parece, login da Microsoft), regra que vale para as tarefas
+      em segundo plano de qualquer app: caso real para mostrar o app por trás do hospedeiro.
 - [ ] Ligar o SID próprio de um serviço no Windows ao criar uma regra para ele (adiado em 2026-12-20).
 - [ ] Pontos em aberto da SPEC 14: fase 2.
 
@@ -218,6 +228,9 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
 
 - **2026-12-26:** bloquear tudo (botão de pânico, com atalho global) e liberar tudo, aguardando o teste na VM
   (`51964e1`). Instalador gerado e atfw instalado na máquina de desenvolvimento, em uso real.
+- **2026-12-26/27 (noite):** assinatura pela SignPath decidida; build no GitHub Actions (`009f292`). A primeira execução
+  falhou num teste, porque o `TEMP` de lá vem com nome curto (`RUNNER~1`); corrigido em `694b721` e passou. Tag
+  `v0.0.1` enviada, rascunho da Release criado. A etapa de assinatura ainda não rodou no GitHub.
 
 ## Ambiente de desenvolvimento
 

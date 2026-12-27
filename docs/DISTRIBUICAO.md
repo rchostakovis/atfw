@@ -61,7 +61,8 @@ Workflow do GitHub Actions: `.github/workflows/build.yml`.
 | Push na `main`, pull request ou à mão | compila, roda os testes e gera o instalador (sem assinatura, como artefato do build) |
 | Tag `vX.Y.Z` | o mesmo; assina no SignPath, se configurado; cria a Release como **rascunho**, com o SHA-256 |
 
-A tag precisa ser igual à versão do `VersionInfo.h`. Publicar o rascunho é manual.
+A tag precisa ser igual à versão do `VersionInfo.h`. Publicar o rascunho é manual. As notas de cada versão ficam em
+`docs/releases/`; colar acima do texto gerado pelo build.
 
 A assinatura são **dois pedidos**, cada um aprovado à mão no SignPath em até 2 horas: os três executáveis e,
 depois, o instalador montado com eles. O desinstalador (`unins000.exe`, criado pelo Inno Setup) ainda fica
@@ -86,4 +87,5 @@ assinada, reputação verificável do projeto, autenticação em dois fatores no
       `installer\build.ps1`; instalador de 64 bits. Teste: [TESTE-INSTALADOR.md](TESTE-INSTALADOR.md).
 - [x] Assinatura: tentar a **SignPath Foundation** (decidido em 2026-12-26). Falta a inscrição.
 - [ ] AtfwUI: **autocontida (~70 MB)** ou dependente do .NET (~1 MB)?
-- [x] Build: **GitHub Actions**, na imagem `windows-2025-vs2026` (2026-12-26). Falta a primeira execução.
+- [x] Build: **GitHub Actions**, na imagem `windows-2025-vs2026` (2026-12-26). Funcionando, menos a
+      etapa de assinatura, que espera o SignPath.
