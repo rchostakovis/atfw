@@ -605,6 +605,8 @@ void TestEventHelpers() {
         // Nome com acento e maiúsculas, consultado em minúsculas.
         wchar_t tmp[MAX_PATH] = {};
         GetTempPathW(MAX_PATH, tmp);
+        // A pasta pode vir com nome curto (C:\Users\RUNNER~1\..., no GitHub): seria outro caminho.
+        GetLongPathNameW(tmp, tmp, MAX_PATH);
         const std::wstring file = std::wstring(tmp) + L"atfw-Ação-Teste.EXE";
         HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
         CHECK(h != INVALID_HANDLE_VALUE);
