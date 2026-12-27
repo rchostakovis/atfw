@@ -54,14 +54,36 @@ usuário não tem como saber se o executável foi adulterado. Para um firewall, 
 
 ## Build das versões
 
-Ideal: workflow do GitHub Actions que compila, roda os testes, gera o MSI, assina e publica na Release com o
-SHA-256 dos arquivos. A confirmar: se os servidores do GitHub já têm o Visual Studio 2026 (toolset v145). Se não,
-começar gerando o MSI na máquina de desenvolvimento e publicando a mão.
+Workflow do GitHub Actions: `.github/workflows/build.yml`.
+
+| Quando | O que faz |
+|---|---|
+| Push na `main`, pull request ou à mão | compila, roda os testes e gera o instalador (sem assinatura, como artefato do build) |
+| Tag `vX.Y.Z` | o mesmo; assina no SignPath, se configurado; cria a Release como **rascunho**, com o SHA-256 |
+
+A tag precisa ser igual à versão do `VersionInfo.h`. Publicar o rascunho é manual.
+
+A assinatura são **dois pedidos**, cada um aprovado à mão no SignPath em até 2 horas: os três executáveis e,
+depois, o instalador montado com eles. O desinstalador (`unins000.exe`, criado pelo Inno Setup) ainda fica
+**sem assinatura**.
+
+### Configurar o SignPath (depois de o projeto ser aceito)
+
+Requisitos: <https://signpath.org/terms.html>. Entre eles: já haver uma versão publicada na forma que será
+assinada, reputação verificável do projeto, autenticação em dois fatores no GitHub e no SignPath, e a seção
+"Code signing policy" (com o texto pedido por eles) no README e na página de download.
+
+1. Instalar o app do SignPath no repositório (<https://github.com/apps/signpath>) e ligar o *trusted build
+   system* GitHub.com ao projeto.
+2. No SignPath: projeto `atfw`, política `release-signing` e as configurações de artefato `executables` e
+   `installer`, com o conteúdo de `installer/signpath/*.xml`.
+3. No GitHub, em *Settings > Secrets and variables > Actions*: variável `SIGNPATH_ORGANIZATION_ID` e segredo
+   `SIGNPATH_API_TOKEN` (usuário com permissão só de enviar pedidos). Sem a variável, a assinatura é pulada.
 
 ## Decisões em aberto
 
 - [x] Instalador: **Inno Setup 7** (decidido em 2026-12-20). Script em `installer\atfw.iss`, gerado por
       `installer\build.ps1`; instalador de 64 bits. Teste: [TESTE-INSTALADOR.md](TESTE-INSTALADOR.md).
-- [ ] Assinatura: tentar a **SignPath Foundation** agora, ou deixar para depois?
+- [x] Assinatura: tentar a **SignPath Foundation** (decidido em 2026-12-26). Falta a inscrição.
 - [ ] AtfwUI: **autocontida (~70 MB)** ou dependente do .NET (~1 MB)?
-- [ ] Build: GitHub Actions (se houver o toolset v145) ou local?
+- [x] Build: **GitHub Actions**, na imagem `windows-2025-vs2026` (2026-12-26). Falta a primeira execução.

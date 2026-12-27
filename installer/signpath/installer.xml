@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath, configuração de artefato "installer": o instalador, já com os executáveis assinados dentro.
+     Cópia do que fica cadastrado no SignPath (docs/DISTRIBUICAO.md); mudar aqui não muda lá. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="atfw-setup-${version}.exe" product-name="Another Tiny Firewall" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

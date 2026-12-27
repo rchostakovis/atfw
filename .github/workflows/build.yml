@@ -1,0 +1,206 @@
+# Compila o atfw, roda os testes e gera o instalador (installer\build.ps1).
+# Numa tag vX.Y.Z também assina no SignPath e cria a Release como RASCUNHO: publicar é manual.
+# Configuração do SignPath e passo a passo: docs/DISTRIBUICAO.md.
+#
+# As actions estão fixadas pelo commit: uma tag pode ser movida, o commit não.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+  INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+
+jobs:
+  build:
+    # Visual Studio 2026 (toolset v145), .NET 10 e vcpkg em C:\vcpkg.
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      executables-id: ${{ steps.executables.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Versão (VersionInfo.h)
+        id: version
+        run: |
+          $header = Get-Content -Raw AtfwCommon\include\fwcommon\VersionInfo.h
+          $version = [regex]::Match($header, 'ATFW_VERSION_STR\s+"([^"]+)"').Groups[1].Value
+          if (-not $version) { throw 'ATFW_VERSION_STR não encontrado.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "A tag $env:GITHUB_REF_NAME não combina com a versão $version do VersionInfo.h."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Ferramentas da imagem
+        run: |
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property catalog_productDisplayVersion
+          dotnet --list-sdks
+          git -C $env:VCPKG_INSTALLATION_ROOT log -1 --format="vcpkg %h %cs"
+
+      - &inno
+        name: Instala o Inno Setup 7
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          Invoke-WebRequest $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+          if ($hash -ne $env:INNO_SHA256) { throw "SHA-256 do Inno Setup não confere: $hash" }
+          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup: código $($p.ExitCode)" }
+
+      - name: Compila, testa e gera o instalador
+        run: |
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          .\installer\build.ps1
+
+      - name: Junta os executáveis
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item bin\x64\Release\atfw.exe, bin\x64\Release\AtfwService.exe, bin\x64\Release\AtfwUI-publish\AtfwUI.exe dist
+
+      - name: Guarda os executáveis (sem assinatura)
+        id: executables
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: executables-unsigned
+          path: dist/
+          if-no-files-found: error
+
+      - name: Guarda o instalador (sem assinatura)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-unsigned
+          path: bin/installer/atfw-setup-*.exe
+          if-no-files-found: error
+
+  # Dois pedidos de assinatura, cada um aprovado à mão no SignPath: primeiro os executáveis, depois o
+  # instalador montado com eles. Pulado enquanto SIGNPATH_ORGANIZATION_ID não estiver configurado.
+  sign:
+    needs: build
+    if: github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 330
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Assina os executáveis
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: atfw
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: executables
+          github-artifact-id: ${{ needs.build.outputs.executables-id }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed
+
+      - name: Põe os executáveis assinados no lugar
+        run: |
+          New-Item -ItemType Directory -Force bin\x64\Release\AtfwUI-publish | Out-Null
+          foreach ($name in 'atfw.exe', 'AtfwService.exe', 'AtfwUI.exe') {
+            $s = Get-AuthenticodeSignature "signed\$name"
+            "$name : $($s.Status) : $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$name sem assinatura válida." }
+          }
+          Copy-Item signed\atfw.exe, signed\AtfwService.exe bin\x64\Release
+          Copy-Item signed\AtfwUI.exe bin\x64\Release\AtfwUI-publish
+
+      - *inno
+
+      - name: Gera o instalador com os executáveis assinados
+        run: .\installer\build.ps1 -OnlyInstaller
+
+      - name: Guarda o instalador para assinar
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-to-sign
+          path: bin/installer/atfw-setup-*.exe
+          if-no-files-found: error
+
+      - name: Assina o instalador
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: atfw
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.build.outputs.version) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed-installer
+
+      - name: Confere a assinatura do instalador
+        run: |
+          $s = Get-AuthenticodeSignature (Get-Item signed-installer\atfw-setup-*.exe).FullName
+          "$($s.Status) : $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw 'Instalador sem assinatura válida.' }
+
+      - name: Guarda o instalador assinado
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-signed
+          path: signed-installer/
+          if-no-files-found: error
+
+  # Rascunho de Release. Sem o SignPath configurado, sai com o instalador sem assinatura, e as notas dizem isso.
+  # Se a assinatura falhar ou for recusada, não há Release.
+  release:
+    needs: [build, sign]
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign.result == 'success' && 'installer-signed' || 'installer-unsigned' }}
+          path: release
+
+      - name: Cria o rascunho da Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.sign.result == 'success' }}
+        run: |
+          cd release
+          sha256sum atfw-setup-*.exe | tee SHA256SUMS.txt
+          if [ "$SIGNED" = true ]; then
+            note='Installer and executables signed through SignPath.io (certificate by SignPath Foundation).'
+          else
+            note='This build is **not digitally signed**: Windows shows "Unknown publisher". Check the SHA-256 below.'
+          fi
+          printf '%s\n\n```\n%s\n```\n' "$note" "$(cat SHA256SUMS.txt)" > ../notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "atfw ${GITHUB_REF_NAME#v}" \
+            --notes-file ../notes.md atfw-setup-*.exe SHA256SUMS.txt

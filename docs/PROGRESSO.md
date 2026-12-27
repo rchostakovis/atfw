@@ -26,7 +26,8 @@ Registro do que foi feito, das decisões tomadas e do que falta. Atualizado em *
    na VM nas instalações do dia 2026-12-20, mas o roteiro formal (upgrade, desinstalar, downgrade etc.) não
    foi seguido. Depois, o resto da distribuição ([DISTRIBUICAO.md](DISTRIBUICAO.md)): assinatura, AtfwUI
    autocontida ou não, build das versões e rotina de publicação. O workflow do GitHub Actions
-   (`.github/workflows/build.yml`) está escrito, mas **fica fora do git** até a rotina ser definida.
+   (`.github/workflows/build.yml`) está pronto, com assinatura pela SignPath
+   (decidido em 2026-12-26), mas ainda não rodou no GitHub.
 2. Ideias discutidas para os programas do Windows (2026-12-20), não feitas: mostrar o app por trás de
    hospedeiros como o `backgroundTaskHost.exe` (pacote do app no evento WFP, regra por `ALE_PACKAGE_ID`)
    e usar as regras do Firewall do Windows (~1100 no registro, `FirewallPolicy\FirewallRules`) como
